@@ -1,0 +1,14 @@
+name: WorkTasker UI text audit
+on:
+  push:
+    branches: [feature/stripe-orders]
+permissions:
+  contents: read
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          git grep -inE 'gredor|potatiz|potatron' -- src public index.html | grep -Ei '\.(vue|ts|js|html|json|md|css|scss):' | grep -vE 'src/(api/schema|data/taxonomy)/' | cut -c1-260 || true
+          git ls-files | grep -Ei 'priser|deploy|worktasker|licens' | head -100
