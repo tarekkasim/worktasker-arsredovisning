@@ -68,6 +68,13 @@ const firstVisit = useGredorStorage(
 const paymentReturn = new URLSearchParams(location.search).get("worktasker_payment");
 const showFirstLaunchScreen = ref(!["success", "cancel"].includes(paymentReturn ?? ""));
 const mobilePreview = ref(false);
+function goHome() {
+  if (location.pathname.endsWith("/verktyg.html")) {
+    location.assign("./#/");
+    return;
+  }
+  showFirstLaunchScreen.value = true;
+}
 watch(showFirstLaunchScreen, visible => {
   if (!visible) firstVisit.value = false;
   mobilePreview.value = false;
@@ -134,7 +141,7 @@ function endTour() {
     <template #header>
       <AppHeader
         v-model:arsredovisning="arsredovisning"
-        @home="showFirstLaunchScreen = true"
+        @home="goHome"
         :get-ixbrl-for-preview="getIXBRL"
       >
         <template #extra-content>

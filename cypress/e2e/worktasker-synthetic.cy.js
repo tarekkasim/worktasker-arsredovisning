@@ -319,3 +319,17 @@ describe("New customer SIE import through paid export", () => {
     cy.contains("button", "Nästa").should("be.disabled");
   });
 });
+
+describe("WorkTasker landing page", () => {
+  it("opens the editor from the pricing design on mobile and desktop", () => {
+    for (const width of [390, 1280]) {
+      cy.viewport(width, 844);
+      cy.visit("/betalning-preview/landing.html#/");
+      cy.contains("h1", "Din årsredovisning").should("be.visible");
+      cy.document().then(doc => expect(doc.documentElement.scrollWidth).to.be.at.most(width + 1));
+      cy.contains("a", "Starta gratis").click();
+      cy.location("pathname").should("eq", "/betalning-preview/verktyg.html");
+      cy.contains("button", "Skapa årsredovisning", { timeout: 30000 }).should("be.visible");
+    }
+  });
+});
