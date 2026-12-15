@@ -2,6 +2,7 @@
   <footer class="worktasker-footer" aria-label="Information om WorkTasker">
     <strong>WorkTasker Årsredovisning</strong>
     <nav aria-label="Information och villkor">
+      <a href="./priser/">Priser</a>
       <RouterLink to="/om">Om tjänsten</RouterLink>
     </nav>
   </footer>
