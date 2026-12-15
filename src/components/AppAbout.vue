@@ -3,7 +3,7 @@
     <div class="col-12 col-sm-6">
       <div class="card p-4 h-100">
         <h3 class="h5">Om WorkTasker Årsredovisning</h3>
-        <p>Skapa din årsredovisning på ett enkelt och strukturerat sätt. Verktyget är kostnadsfritt för K2-aktiebolag utan revisor. Importera SIE, komplettera uppgifterna och exportera en PDF eller en redigerbar fil.</p>
+        <p>Skapa din årsredovisning på ett enkelt och strukturerat sätt. Verktyget är avsett för K2-aktiebolag utan revisor och kan användas kostnadsfritt tills betaltjänsten lanseras. Planerat ordinarie pris är 199 kr exkl. moms per bolag och räkenskapsår. Importera SIE, komplettera uppgifterna och exportera en PDF eller en redigerbar fil.</p>
         <p>Verktyget är en förhandsversion. BankID, externa kontroller och direkt inlämning till Bolagsverket ingår inte.</p>
         <a href="https://www.worktasker.se/" target="_blank" rel="noopener">WorkTasker AB</a>
       </div>
