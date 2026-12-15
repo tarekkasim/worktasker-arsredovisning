@@ -7,6 +7,8 @@ $path=tempnam(sys_get_temp_dir(),'wt-order-');
 try {
   $db=wt_order_db($path);
   $token=str_repeat('a',64);$report=str_repeat('b',64);
+  check(wt_order_test_access($token,hash('sha256',$token)),'generated test access token verified');
+  check(!wt_order_test_access(str_repeat('b',64),hash('sha256',$token)),'wrong test access token rejected');
   $o=wt_order_get_or_create($db,$token,$report,'test');
   check($o['id']===wt_order_get_or_create($db,$token,$report,'test')['id'],'idempotent order');
   check(wt_order_authorized($o,$token,$report,'test'),'order owner');

@@ -11,7 +11,7 @@ The existing isolated Stripe test checkout passed on 15 December 2026. This is a
   - mode: test
   - key: a newly rotated restricted Stripe test key (Checkout Sessions write/read, Payment Intents read, Charges read required; verify exact permissions)
   - webhook_secret: test webhook signing secret; **not** API key
-  - test_access_hash: bcrypt hash of a fresh internal test code
+  - test_access_hash: SHA-256 hash of a newly generated 256-bit hex internal test code (never a human password)
   - live_review_complete: false
 * Configure a Stripe test webhook at https://arsredovisning.worktasker.se/betalning/ with checkout.session.completed, checkout.session.async_payment_succeeded, checkout.session.expired, charge.refunded and charge.dispute.created. It verifies the raw signed body, timestamp and event mode; completion is independently fetched via Stripe, including expanded payment_intent.latest_charge. Paid access is revoked on a refund/dispute and checked again before each final export.
 * Test the correct and incorrect amounts, expired/abandoned session, duplicate clicks, invalid signature, replay, refund/dispute, browser reopening, different report ID, same report edits, lost browser storage, and a real Stripe sandbox event. A customer can save a private recovery-reference file and restore it with the same report. Test backup/restore and establish a support recovery process if both browser storage and backup are lost.

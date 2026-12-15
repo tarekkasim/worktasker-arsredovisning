@@ -45,7 +45,7 @@ try {
   $body=json_decode($raw,true,512,JSON_THROW_ON_ERROR);
   if(!is_array($body)||($body['mode']??null)!==$mode)reply(['error'=>'Wrong payment mode'],400);
   // Test API access remains private even if the URL is known.
-  if($mode==='test'&&(!is_string($body['test_access']??null)||!is_string($cfg['test_access_hash']??null)||!password_verify($body['test_access'],$cfg['test_access_hash'])))reply(['error'=>'Test access required'],403);
+  if($mode==='test'&&!wt_order_test_access($body['test_access']??null,$cfg['test_access_hash']??null))reply(['error'=>'Test access required'],403);
   $token=$body['token']??''; $report=$body['report_hash']??''; $op=$body['action']??'';
   if(!is_string($token)||!wt_order_hex($token,64)||!is_string($report)||!wt_order_hex($report,64))reply(['error'=>'Invalid order'],400);
   if($op==='create') {

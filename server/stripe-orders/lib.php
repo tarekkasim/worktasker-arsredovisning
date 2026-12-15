@@ -8,6 +8,11 @@ const WT_ORDER_ORIGIN = 'https://arsredovisning.worktasker.se';
 function wt_order_hex(string $s, int $len): bool {
     return strlen($s) === $len && ctype_xdigit($s) && strtolower($s) === $s;
 }
+// High-entropy 256-bit generated test tokens are not human passwords.
+function wt_order_test_access(mixed $token,mixed $hash): bool {
+    return is_string($token)&&is_string($hash)&&wt_order_hex($token,64)&&wt_order_hex($hash,64)
+        && hash_equals($hash,hash('sha256',$token));
+}
 function wt_order_db(string $path): PDO {
     if (is_link($path)) throw new RuntimeException('Invalid database path');
     umask(0077);
