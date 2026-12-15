@@ -84,6 +84,7 @@ onMounted(() => {
         <p v-else-if="message" class="text-danger">{{ message }}</p>
         <template v-else-if="order?.status === 'paid'">
           <p class="text-success"><strong>Betalningen är verifierad{{ order.mode === "test" ? " (test)" : "" }}.</strong></p>
+          <p>Stäng den här rutan och välj <strong>Färdigställ inför årsstämma</strong>. Efter kontrollerna kan du välja PDF eller en redigerbar kopia.</p>
           <a v-if="order.receipt_url" :href="order.receipt_url" target="_blank" rel="noopener noreferrer">Visa kvitto hos Stripe</a>
         </template>
         <p v-else-if="order?.status === 'revoked'" class="text-danger">Betalningen har återkallats. Kontakta WorkTasker.</p>

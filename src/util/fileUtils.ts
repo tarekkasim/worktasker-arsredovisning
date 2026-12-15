@@ -71,5 +71,10 @@ export function parseGredorFile<T>(
   if (!allowedDataTypes.includes(dataContainer.dataType)) {
     throw new Error("Data type is not allowed");
   }
+  const report = dataContainer.data as { worktaskerState?: unknown; gredorState?: unknown };
+  if (report && typeof report === "object" && report.worktaskerState != null) {
+    report.gredorState = report.worktaskerState;
+    delete report.worktaskerState;
+  }
   return dataContainer;
 }

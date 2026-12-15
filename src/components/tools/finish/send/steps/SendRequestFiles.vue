@@ -1,4 +1,5 @@
 <script lang="ts" setup>
+import { unlockReport } from "@/util/reportFile.ts";
 /**
  * En komponent som låter användaren ladda upp filer som behövs för att kunna
  * ladda upp årsredovisningen till Bolagsverket.
@@ -45,13 +46,15 @@ watch(arsredovisningGredorFile, async () => {
   if (arsredovisningGredorFile.value != null) {
     const json = await arsredovisningGredorFile.value.text();
     try {
-      const arsredovisningInput = parseGredorFile<Arsredovisning>(json, [
+      const unlocked = await unlockReport(json);
+      if (unlocked === undefined) { arsredovisningGredorFile.value = undefined; return; }
+      const arsredovisningInput = parseGredorFile<Arsredovisning>(unlocked, [
         "arsredovisning_fardig",
       ]).data;
       upgradeArsredovisningObject(arsredovisningInput);
       arsredovisning.value = arsredovisningInput;
     } catch {
-      showMessageModal("Filen är ogiltig och kan inte öppnas i WorkTasker.");
+      showMessageModal("Filen kunde inte öppnas. Kontrollera lösenordet om filen är skyddad. Välj ett utkast eller en kopia från WorkTasker.");
       arsredovisningGredorFile.value = undefined; // Kommer trigga watchern igen och sätta arsredovisning.value till undefined
     }
   } else {

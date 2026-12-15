@@ -1,4 +1,5 @@
 <script lang="ts" setup>
+import { unlockReport } from "@/util/reportFile.ts";
 /**
  * Välkomstskärm som visas första gången användaren öppnar applikationen.
  * Visar valmöjligheter för att skapa ny, öppna befintlig eller visa exempel
@@ -57,14 +58,17 @@ async function importFile() {
   const json = await file?.text();
   if (json) {
     try {
-      const arsredovisningInput = parseGredorFile<Arsredovisning>(json, [
+      const unlocked = await unlockReport(json);
+      if (unlocked === undefined) { return; }
+      const arsredovisningInput = parseGredorFile<Arsredovisning>(unlocked, [
         "arsredovisning_utkast",
         "arsredovisning_fardig",
       ]).data;
       upgradeArsredovisningObject(arsredovisningInput);
       arsredovisning.value = arsredovisningInput;
     } catch {
-      showMessageModal("Filen är ogiltig och kan inte öppnas.");
+      showMessageModal("Filen kunde inte öppnas. Kontrollera lösenordet om filen är skyddad. Välj ett utkast eller en kopia från WorkTasker.");
+      return;
     }
     showFirstLaunchScreen.value = false;
   }

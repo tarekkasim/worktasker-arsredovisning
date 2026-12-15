@@ -45,7 +45,7 @@ describe("WorkTasker annual report in a subdirectory", () => {
     cy.get("details[open] a").should("have.attr", "href", Cypress.config("baseUrl") + "/betalning-preview/");
     cy.contains("details", "Hämtade filer").should("contain", "Öppna sparad fil").and("contain", "Kopia_Årsredovisning").and("contain", "Utkast_Årsredovisning").and("not.contain", ".gredor");
     cy.contains("summary", "Hur öppnar jag kopian igen?").click();
-    cy.contains("button", "Spara kopia").click();
+    cy.contains("button", "Spara redigerbar kopia").click();
     cy.contains("dialog", "Öppna testkassan").contains("button", "Avbryt").click();
     cy.contains("Kopian sparades inte.").should("be.visible");
     cy.contains("button", "Nästa").should("be.disabled");
@@ -65,7 +65,7 @@ describe("WorkTasker annual report in a subdirectory", () => {
     cy.contains("button", "Färdigställ inför årsstämma").click();
     cy.contains("button", "Nästa").click();
     cy.contains("button", "Nästa", { timeout: 30000 }).should("be.enabled").click();
-    cy.contains("button", "Spara kopia").click();
+    cy.contains("button", "Spara redigerbar kopia").click();
     cy.wait("@syntheticPayment");
     cy.get("@exportBlob").should("have.been.called").then((spy) => {
       const file = spy.getCalls().map((call) => call.args[0]).find((blob) => blob.type === "application/json");
@@ -73,6 +73,8 @@ describe("WorkTasker annual report in a subdirectory", () => {
       return file.text().then((json) => {
         const report = JSON.parse(json);
         expect(report.dataType).to.eq("arsredovisning_fardig");
+        expect(report.data).to.have.property("worktaskerState");
+        expect(report.data).not.to.have.property("gredorState");
         expect(report.data.foretagsinformation.foretagsnamn).to.be.a("string").and.not.be.empty;
       });
     });
@@ -101,7 +103,7 @@ describe("WorkTasker annual report in a subdirectory", () => {
     cy.contains("button", "Färdigställ inför årsstämma").click();
     cy.contains("button", "Nästa").click();
     cy.contains("button", "Nästa", { timeout: 30000 }).should("be.enabled").click();
-    cy.contains("button", "Spara kopia").click();
+    cy.contains("button", "Spara redigerbar kopia").click();
     cy.wait("@syntheticPayment");
     cy.get("@paymentAlert").should("have.been.calledWithMatch", /aktiv produktionsorder/);
     cy.contains("button", "Nästa").should("be.disabled");
@@ -175,7 +177,7 @@ describe("New customer SIE import through paid export", () => {
     cy.contains("button", "Nästa").click();
     cy.contains("Steg 2/5", { timeout: 30000 }).should("be.visible");
     cy.contains("button", "Nästa", { timeout: 30000 }).should("be.enabled").click();
-    cy.contains("button", "Spara kopia").click();
+    cy.contains("button", "Spara redigerbar kopia").click();
     cy.contains("dialog", "Öppna testkassan").contains("button", "Avbryt").click();
     cy.contains("Kopian sparades inte.").should("be.visible");
     cy.contains("button", "Nästa").should("be.disabled");
@@ -195,7 +197,7 @@ describe("New customer SIE import through paid export", () => {
     cy.contains("button", "Färdigställ inför årsstämma").click();
     cy.contains("button", "Nästa").click();
     cy.contains("button", "Nästa", { timeout: 30000 }).should("be.enabled").click();
-    cy.contains("button", "Spara kopia").click();
+    cy.contains("button", "Spara redigerbar kopia").click();
     cy.wait("@syntheticPayment");
     cy.get("@exportBlob").should("have.been.called").then((spy) => {
       const file = spy.getCalls().map((call) => call.args[0]).find((blob) => blob.type === "application/json");
@@ -203,6 +205,8 @@ describe("New customer SIE import through paid export", () => {
       return file.text().then((json) => {
         const report = JSON.parse(json);
         expect(report.dataType).to.eq("arsredovisning_fardig");
+        expect(report.data).to.have.property("worktaskerState");
+        expect(report.data).not.to.have.property("gredorState");
         expect(report.data.foretagsinformation.foretagsnamn).to.be.a("string").and.not.be.empty;
       });
     });
@@ -233,7 +237,7 @@ describe("New customer SIE import through paid export", () => {
     cy.contains("button", "Färdigställ inför årsstämma").click();
     cy.contains("button", "Nästa").click();
     cy.contains("button", "Nästa", { timeout: 30000 }).should("be.enabled").click();
-    cy.contains("button", "Spara kopia").click();
+    cy.contains("button", "Spara redigerbar kopia").click();
     cy.wait("@syntheticPayment");
     cy.get("@paymentAlert").should("have.been.calledWithMatch", /aktiv produktionsorder/);
     cy.contains("button", "Nästa").should("be.disabled");

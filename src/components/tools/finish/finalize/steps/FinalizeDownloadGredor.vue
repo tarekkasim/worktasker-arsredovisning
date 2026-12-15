@@ -16,9 +16,9 @@ import type { CommonStepProps } from "@/components/tools/finish/common/steps/Com
 import type { DataContainer } from "@/model/DataContainer.ts";
 import { requestSaveFile } from "@/util/fileUtils.ts";
 import CommonModalSubtitle from "@/components/common/CommonModalSubtitle.vue";
-import { formatDateForFilename } from "@/util/formatUtils.ts";
-import { ref } from "vue";
-import { ensureWorkTaskerExport, isPaidExportEnabled } from "@/util/worktaskerPayment.ts";
+import { askPassword, reportFilename, serializeReport } from "@/util/reportFile.ts";
+import { computed, onMounted, ref } from "vue";
+import { ensureWorkTaskerExport, isPaidExportEnabled, getWorkTaskerPayment, workTaskerPaymentMode } from "@/util/worktaskerPayment.ts";
 
 const props = defineProps<
   CommonStepProps & {
@@ -39,23 +39,63 @@ const emit = defineEmits<CommonWizardButtonsEmits>();
 
 const exportStopped = ref(false);
 const paidExport = isPaidExportEnabled();
-async function exportGredorfardig() {
+const protect = ref(false);
+const busy = ref(false);
+const notice = ref("");
+const receipt = ref("");
+const verified = ref(false);
+const remaining = computed(() => props.arsredovisning.gredorState.todoList.items
+  .flatMap(item => item.tasks.filter(task => !task.complete).map(task => task.text)));
+const missing = computed(() => {
+  const f = props.arsredovisning.faststallelseintyg;
+  return [!f?.datumArsstamma && "stämmodatum", !f?.resultatdispositionBeslut?.text && "beslut om resultatet",
+    (!f?.underskrift?.tilltalsnamn || !f?.underskrift?.efternamn) && "namn på den som skriver under"].filter(Boolean).join(", ");
+});
+onMounted(async () => {
+  if (!paidExport) return;
+  try {
+    const order = await getWorkTaskerPayment(props.arsredovisning);
+    if (order.status === "paid" && order.mode === workTaskerPaymentMode()) {
+      verified.value = true;
+      receipt.value = order.receipt_url || "";
+    }
+  } catch {
+    notice.value = "Kunde inte hämta betalstatus. Kontrollera betalningen under Betalning och kvitto.";
+  }
+});
+async function save(pdf: boolean) {
+  if (busy.value) return;
+  busy.value = true;
+  notice.value = "";
+  try {
+    await exportGredorfardig(pdf);
+  } catch {
+    notice.value = "Exporten kunde inte starta. Försök igen i en uppdaterad webbläsare.";
+  } finally {
+    busy.value = false;
+  }
+}
+async function exportGredorfardig(pdf: boolean) {
   exportStopped.value = false;
   if (!(await ensureWorkTaskerExport(props.arsredovisning))) {
     exportStopped.value = true;
     return;
   }
+  if (pdf) {
+    emit("goToNextStep");
+    return;
+  }
+  const password = protect.value ? await askPassword(true) : undefined;
+  if (protect.value && password === undefined) return;
   const dataContainer: DataContainer<Arsredovisning> = {
     dataType: "arsredovisning_fardig",
     version: 1,
     data: props.arsredovisning,
   };
 
-  requestSaveFile(
-    JSON.stringify(dataContainer),
-    `Kopia_Årsredovisning_${formatDateForFilename(new Date())}.wtkopia`,
-    "application/json",
-  );
+  const filename = reportFilename(props.arsredovisning, false);
+  requestSaveFile(await serializeReport(dataContainer, password), filename, "application/json");
+  notice.value = "Nedladdningen har startat. Leta efter " + filename + " i Hämtade filer.";
 
   hasDownloadedGredorfardig.value = true;
 }
@@ -65,23 +105,33 @@ const reopenUrl = new URL("./", window.location.href);
 <template>
   <div>
     <CommonModalSubtitle>
-      Steg {{ currentStepNumber }}/{{ numSteps }}: Spara en kopia för senare
+      Steg {{ currentStepNumber }}/{{ numSteps }}: Välj hur du vill spara
     </CommonModalSubtitle>
 
-    <p>Välj <strong>Spara kopia</strong> för att spara årsredovisningen på din dator.
-      Kopian är till för att fortsätta arbeta med uppgifterna. I nästa steg kan du spara en PDF för att läsa eller skriva ut.</p>
-    <p v-if="paidExport && !hasDownloadedGredorfardig">Kopia och PDF ingår i samma köp (248,75 kr inkl. moms).</p>
-    <p v-if="exportStopped && !hasDownloadedGredorfardig" role="status" class="alert alert-warning">Kopian sparades inte. Välj Spara kopia för att försöka igen. Har du redan betalat? Stäng guiden och välj Betalning och kvitto → Kontrollera status.</p>
-    <div class="file-zone">
-      <div class="download-zone">
-        <button class="btn btn-primary" @click="exportGredorfardig">
-          Spara kopia
-        </button>
-      </div>
-
-      <p>När filen har laddats ner väljer du <strong>Nästa</strong> för att gå till PDF och utskrift.</p>
+    <p v-if="verified" class="text-success fw-bold">Betalningen är verifierad. PDF och kopia ingår.</p>
+    <p v-else-if="paidExport">PDF och redigerbar kopia ingår i samma köp för 248,75 kr inkl. moms.</p>
+    <p v-if="exportStopped && !hasDownloadedGredorfardig" role="status" class="alert alert-warning">Kopian sparades inte. Välj ett alternativ för att försöka igen. Har du betalat? Kontrollera status under Betalning och kvitto.</p>
+    <div class="file-zone mb-3">
+      <button class="btn btn-primary" :disabled="busy" @click="save(true)">Spara som PDF</button>
+      <p class="small mt-2">För att läsa, skriva ut eller dela. Välj <strong>Skriv ut / PDF</strong> i nästa steg och sedan <strong>Spara som PDF</strong> i utskriftsfönstret.</p>
+      <hr>
+      <button class="btn btn-outline-primary" :disabled="busy" @click="save(false)">Spara redigerbar kopia</button>
+      <p class="small mt-2 mb-1">För att fortsätta arbeta på den här webbplatsen. Filen innehåller företagets uppgifter.</p>
+      <label class="small"><input v-model="protect" type="checkbox" :disabled="busy"> Skydda kopian med lösenord</label>
+      <p class="small mb-0">{{ protect ? "Du väljer lösenord när du sparar. Det kan inte återställas." : "Utan lösenord kan alla som har filen läsa innehållet." }}</p>
+      <template v-if="receipt">
+        <hr>
+        <a :href="receipt" target="_blank" rel="noopener noreferrer">Öppna kvitto hos Stripe ↗</a>
+        <p class="small mb-0">Spara kvittot för bokföringen från sidan som öppnas.</p>
+      </template>
     </div>
-
+    <p role="status" class="small text-break">{{ notice }}</p>
+    <details v-if="remaining.length" class="my-2">
+      <summary><strong>Att granska manuellt ({{ remaining.length }})</strong></summary>
+      <p class="small">Stäng guiden och välj <strong>Att åtgärda</strong>. Bocka av varje punkt när du har kontrollerat den.</p>
+      <ul class="small"><li v-for="(task, i) in remaining" :key="i">{{ task }}</li></ul>
+    </details>
+    <p v-if="missing" class="small mb-2"><strong>Efter årsstämman</strong> behöver du komplettera fastställelseintyget med {{ missing }}. Du kan spara rapporten redan nu.</p>
     <details class="my-3">
       <summary><strong>Hur öppnar jag kopian igen?</strong></summary>
       <ol class="mt-2 mb-0">
@@ -109,13 +159,7 @@ const reopenUrl = new URL("./", window.location.href);
   padding: $spacing-sm $spacing-md;
 }
 
-.download-zone {
-  display: flex;
-  align-items: center;
-  justify-content: center;
 
-  height: 5rem;
-}
 
 a {
   font-weight: bold;

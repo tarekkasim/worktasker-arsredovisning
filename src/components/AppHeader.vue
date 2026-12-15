@@ -1,4 +1,5 @@
 <script lang="ts" setup>
+import { unlockReport } from "@/util/reportFile.ts";
 /**
  * Applikationens sidhuvud inklusive huvudmeny.
  */
@@ -19,7 +20,7 @@ import EditNewArsredovisningModal from "@/components/edit/EditNewArsredovisningM
 import type { ComponentExposed } from "vue-component-type-helpers";
 import { Dropdown } from "bootstrap";
 import { useModalStore } from "@/components/common/composables/useModalStore.ts";
-import { formatDateForFilename } from "@/util/formatUtils.ts";
+import { askPassword, reportFilename, serializeReport } from "@/util/reportFile.ts";
 import { printDocument } from "@/util/documentUtils.ts";
 import { ensureWorkTaskerExport } from "@/util/worktaskerPayment.ts";
 
@@ -55,19 +56,21 @@ async function importFile() {
   const json = await file?.text();
   if (json) {
     try {
-      const arsredovisningInput = parseGredorFile<Arsredovisning>(json, [
+      const unlocked = await unlockReport(json);
+      if (unlocked === undefined) { return; }
+      const arsredovisningInput = parseGredorFile<Arsredovisning>(unlocked, [
         "arsredovisning_utkast",
         "arsredovisning_fardig",
       ]).data;
       upgradeArsredovisningObject(arsredovisningInput);
       arsredovisning.value = arsredovisningInput;
     } catch {
-      showMessageModal("Filen är ogiltig och kan inte öppnas.");
+      showMessageModal("Filen kunde inte öppnas. Kontrollera lösenordet om filen är skyddad. Välj ett utkast eller en kopia från WorkTasker.");
     }
   }
 }
 
-function exportFile() {
+async function exportFile(protectedFile = false) {
   if (!arsredovisning.value) {
     throw new Error("arsredovisning is not defined");
   }
@@ -78,12 +81,14 @@ function exportFile() {
     data: arsredovisning.value,
   };
 
-  const filename =
-    getConfigValue("VITE_IS_CYPRESS") == "true"
-      ? "Utkast_Årsredovisning.wtutkast" // För enklare testning
-      : `Utkast_Årsredovisning_${formatDateForFilename(new Date())}.wtutkast`;
-
-  requestSaveFile(JSON.stringify(dataContainer), filename, "application/json");
+  const password = protectedFile ? await askPassword(true) : undefined;
+  if (protectedFile && password === undefined) return;
+  try {
+    const json = await serializeReport(dataContainer, password);
+    requestSaveFile(json, reportFilename(dataContainer.data, true), "application/json");
+  } catch {
+    showMessageModal("Utkastet kunde inte sparas. Försök igen i en uppdaterad webbläsare.");
+  }
 }
 
 // Utskrift
@@ -176,7 +181,7 @@ async function exportIXBRL() {
             id="saveArsredovisningBtn"
             title="Spara på datorn. Välj Öppna här högst upp för att fortsätta senare."
             class="btn btn-primary"
-            @click="exportFile"
+            @click="exportFile()"
           >
             <i class="bi bi-floppy"></i>Spara utkast
           </button>
@@ -194,6 +199,7 @@ async function exportIXBRL() {
             Mer…
           </button>
           <ul class="dropdown-menu">
+            <li><button type="button" class="dropdown-item" @click="exportFile(true)">Spara lösenordsskyddat utkast</button></li>
             <li>
               <a
                 :role="!isPrinting ? 'button' : 'status'"
