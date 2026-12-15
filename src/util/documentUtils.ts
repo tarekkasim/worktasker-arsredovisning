@@ -173,7 +173,8 @@ export function printDocument(doc: string) {
   }
 
   /* eslint-disable no-useless-escape */
-  const htmlToWrite = `${doc}
+  const printHtml = doc.replace("</head>", "<style>@media print { .signatures-container .signature { visibility: hidden; } .signatures-container .name { border-top: 1px solid #546675; margin-top: 2rem; } }</style></head>");
+  const htmlToWrite = `${printHtml}
   <script type="text/javascript">
     window.onafterprint = () => setTimeout(window.close, 500);
     setTimeout(() => {

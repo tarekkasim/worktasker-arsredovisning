@@ -21,7 +21,7 @@ import type { ComponentExposed } from "vue-component-type-helpers";
 import { Dropdown } from "bootstrap";
 import { useModalStore } from "@/components/common/composables/useModalStore.ts";
 import { askPassword, reportFilename, serializeReport } from "@/util/reportFile.ts";
-import { printDocument } from "@/util/documentUtils.ts";
+import { downloadAnnualPdf } from "@/util/annualPdf.ts";
 import { ensureWorkTaskerExport } from "@/util/worktaskerPayment.ts";
 
 const props = defineProps<{
@@ -109,8 +109,10 @@ async function print() {
   try {
     const ixbrl = await props.getIxbrlForPreview();
     if (ixbrl) {
-      printDocument(ixbrl);
+      await downloadAnnualPdf(ixbrl, arsredovisning.value);
     }
+  } catch {
+    showMessageModal("PDF-filen kunde inte skapas. Prova igen via Färdigställ inför årsstämma.");
   } finally {
     isPrinting.value = false;
     if (moreDropdownToggle.value) {
@@ -209,7 +211,7 @@ async function exportIXBRL() {
               >
                 <template v-if="!isPrinting">
                   <i v-if="!isPrinting" class="bi bi-printer"></i>
-                  Skriv ut / Spara till PDF
+                  Ladda ner årsredovisning (PDF)
                 </template>
                 <template v-else>
                   <div class="spinner-border"></div>

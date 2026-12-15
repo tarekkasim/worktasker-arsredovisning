@@ -87,6 +87,13 @@ describe("WorkTasker annual report in a subdirectory", () => {
     cy.wait("@syntheticPayment");
     cy.get("@printDocument").should("have.been.calledWithMatch", /<ix:nonFraction/);
     cy.get("@printDocument").should("have.been.calledWithMatch", /@font-face/);
+    cy.contains("button", "Ladda ner årsredovisning").click();
+    cy.contains("Nedladdningen har startat.", {timeout: 30000}).should("be.visible");
+    cy.get("@exportBlob").then(spy => {
+      const pdf = spy.getCalls().map(c => c.args[0]).find(f => f.type === "application/pdf");
+      expect(pdf.size).to.be.greaterThan(5000);
+      return pdf.slice(0, 5).text().then(s => expect(s).to.eq("%PDF-"));
+    });
     cy.contains("button", "Nästa").should("be.enabled").click();
     cy.contains("Steg 5/5").should("be.visible");
     cy.contains("a", "Signera själv").should("have.attr", "href", "https://elektronisksignering.se/signera-direkt/");
@@ -221,6 +228,13 @@ describe("New customer SIE import through paid export", () => {
     cy.wait("@syntheticPayment");
     cy.get("@printDocument").should("have.been.calledWithMatch", /<ix:nonFraction/);
     cy.get("@printDocument").should("have.been.calledWithMatch", /@font-face/);
+    cy.contains("button", "Ladda ner årsredovisning").click();
+    cy.contains("Nedladdningen har startat.", {timeout: 30000}).should("be.visible");
+    cy.get("@exportBlob").then(spy => {
+      const pdf = spy.getCalls().map(c => c.args[0]).find(f => f.type === "application/pdf");
+      expect(pdf.size).to.be.greaterThan(5000);
+      return pdf.slice(0, 5).text().then(s => expect(s).to.eq("%PDF-"));
+    });
     cy.contains("button", "Nästa").should("be.enabled").click();
     cy.contains("Steg 5/5").should("be.visible");
     cy.contains("a", "Signera själv").should("have.attr", "href", "https://elektronisksignering.se/signera-direkt/");

@@ -44,6 +44,17 @@ const busy = ref(false);
 const notice = ref("");
 const receipt = ref("");
 const verified = ref(false);
+const reviewTax = computed(() => {
+  const rows = props.arsredovisning.resultatrakning;
+  const amount = (type: string) => {
+    const row = rows.find(r => r.taxonomyItemName.endsWith(":" + type));
+    return row && "beloppNuvarandeAr" in row ? Number(row.beloppNuvarandeAr) : NaN;
+  };
+  const profit = amount("ResultatForeSkatt");
+  return profit > 0 && profit === amount("AretsResultat") &&
+    !rows.some(r => /:Skatt|:AktuellSkatt|:UppskjutenSkatt/i.test(r.taxonomyItemName) &&
+      "beloppNuvarandeAr" in r && !!Number(r.beloppNuvarandeAr));
+});
 const remaining = computed(() => props.arsredovisning.gredorState.todoList.items
   .flatMap(item => item.tasks.filter(task => !task.complete).map(task => task.text)));
 const missing = computed(() => {
@@ -111,9 +122,12 @@ const reopenUrl = new URL("./", window.location.href);
     <p v-if="verified" class="text-success fw-bold">Betalningen är verifierad. PDF och kopia ingår.</p>
     <p v-else-if="paidExport">PDF och redigerbar kopia ingår i samma köp för 248,75 kr inkl. moms.</p>
     <p v-if="exportStopped && !hasDownloadedGredorfardig" role="status" class="alert alert-warning">Kopian sparades inte. Välj ett alternativ för att försöka igen. Har du betalat? Kontrollera status under Betalning och kvitto.</p>
+    <div v-if="reviewTax" class="alert alert-warning small" role="status">
+      <strong>Kontrollera årets skatt.</strong> Resultatet är positivt och oförändrat efter skatt. Kontrollera mot skatteberäkningen och bokföringen innan du skriver under. Om skatten ska vara noll behöver du inte ändra beloppen.
+    </div>
     <div class="file-zone mb-3">
       <button class="btn btn-primary" :disabled="busy" @click="save(true)">Spara som PDF</button>
-      <p class="small mt-2">För att läsa, skriva ut eller dela. Välj <strong>Skriv ut / PDF</strong> i nästa steg och sedan <strong>Spara som PDF</strong> i utskriftsfönstret.</p>
+      <p class="small mt-2">För att läsa, skriva ut eller dela. Välj <strong>Ladda ner årsredovisning</strong> i nästa steg för att spara PDF-filen direkt.</p>
       <hr>
       <button class="btn btn-outline-primary" :disabled="busy" @click="save(false)">Spara redigerbar kopia</button>
       <p class="small mt-2 mb-1">För att fortsätta arbeta på den här webbplatsen. Filen innehåller företagets uppgifter.</p>

@@ -1,4 +1,6 @@
 <script lang="ts" setup>
+import { ref } from "vue";
+import { downloadAnnualPdf } from "@/util/annualPdf.ts";
 import SigningOptions from "./SigningOptions.vue";
 /**
  * En komponent för att ladda ner den färdigställda årsredovisningen som PDF
@@ -29,13 +31,31 @@ const hasDownloadedPdf = defineModel<boolean>("hasDownloadedPdf", {
 
 const emit = defineEmits<CommonWizardButtonsEmits>();
 
+const busy = ref(false);
+const result = ref("");
+async function download() {
+  if (busy.value || !props.ixbrl) return;
+  busy.value = true;
+  result.value = "";
+  try {
+    if (!(await ensureWorkTaskerExport(props.arsredovisning))) return;
+    const filename = await downloadAnnualPdf(props.ixbrl, props.arsredovisning);
+    hasDownloadedPdf.value = true;
+    result.value = "Nedladdningen har startat. Du hittar normalt filen " + filename + " i Hämtade filer.";
+  } catch {
+    result.value = "PDF-filen kunde inte skapas. Försök igen eller välj Skriv ut / PDF och spara via webbläsaren.";
+  } finally {
+    busy.value = false;
+  }
+}
+
 async function exportUnsignedPdf() {
   if (!props.ixbrl) {
     return;
   }
 
   if (!(await ensureWorkTaskerExport(props.arsredovisning))) return;
-  hasDownloadedPdf.value = printDocument(props.ixbrl);
+  if (printDocument(props.ixbrl)) hasDownloadedPdf.value = true;
 }
 </script>
 
@@ -46,17 +66,18 @@ async function exportUnsignedPdf() {
     </CommonModalSubtitle>
 
     <div class="file-zone">
-      <div class="download-zone">
-        <button class="btn btn-primary" @click="exportUnsignedPdf">
-          Skriv ut / PDF
+      <div class="d-flex flex-wrap gap-2 my-3">
+        <button type="button" class="btn btn-primary" :disabled="busy" @click="download">
+          {{ busy ? "Skapar PDF…" : "Ladda ner årsredovisning" }}
         </button>
+        <button type="button" class="btn btn-outline-secondary" :disabled="busy" @click="exportUnsignedPdf">Skriv ut / PDF</button>
       </div>
-
-      <ol>
-        <li>Klicka på knappen ovan för att öppna utskriftsfönstret.</li>
-        <li>Välj <strong>Spara som PDF</strong> i listan över skrivare och klicka på <strong>Spara</strong>. För en papperskopia väljer du din skrivare och klickar på <strong>Skriv ut</strong>.</li>
-        <li>Kontrollera att du har fått alla sidor och välj sedan <strong>Nästa</strong> här i WorkTasker.</li>
-      </ol>
+      <p class="small text-break" role="status">{{ result }}</p>
+      <p>Öppna PDF-filen och kontrollera alla sidor innan du går vidare. Filen är ännu inte signerad.</p>
+      <details class="small mb-2">
+        <summary>Vill du skriva ut på papper?</summary>
+        Välj <strong>Skriv ut / PDF</strong> och sedan din skrivare. Avmarkera <strong>Sidhuvud och sidfot</strong> under fler inställningar för att undvika webbadress och utskriftsdatum.
+      </details>
       <SigningOptions />
     </div>
 
@@ -78,13 +99,7 @@ async function exportUnsignedPdf() {
   padding: 0.5rem 1rem;
 }
 
-.download-zone {
-  display: flex;
-  align-items: center;
-  justify-content: center;
 
-  height: 5rem;
-}
 
 a {
   font-weight: bold;
