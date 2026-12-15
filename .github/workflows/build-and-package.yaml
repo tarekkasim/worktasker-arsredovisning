@@ -4,7 +4,7 @@ on:
     branches: [master]
   workflow_dispatch:
 permissions:
-  contents: read
+  contents: write
   pages: write
   id-token: write
 concurrency:
@@ -31,6 +31,16 @@ jobs:
         run: |
           cp LICENSE LICENSE-ADDITIONAL NOTICE README-WORKTASKER.md dist/
           touch dist/.nojekyll
+      - name: Publish verified installation package
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          (cd dist && zip -qr ../worktasker-static-website.zip .)
+          sha256sum worktasker-static-website.zip | tee worktasker-static-website.sha256
+          tag="worktasker-${GITHUB_SHA:0:12}"
+          if ! gh release view "$tag" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release create "$tag" worktasker-static-website.zip worktasker-static-website.sha256 --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --prerelease --title "WorkTasker Årsredovisning – installationspaket" --notes "Verifierad webbläsarversion. Öppen källkod enligt AGPLv3."
+          fi
       - name: Save static website
         uses: actions/upload-artifact@v4
         with:

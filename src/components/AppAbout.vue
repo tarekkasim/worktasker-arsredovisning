@@ -1,13 +1,10 @@
-<script lang="ts" setup>
-import { getAppFullVersion } from "@/util/configUtils.ts";
-</script>
 <template>
   <div id="about" class="row g-3">
     <div class="col-12 col-sm-6">
       <div class="card p-4 h-100">
         <h3 class="h5">Om WorkTasker Årsredovisning</h3>
-        <p>En kostnadsfri, fristående version baserad på Gredor för K2-aktiebolag utan revisor. Importera SIE, komplettera uppgifterna och exportera en PDF eller en redigerbar fil.</p>
-        <p>Detta är en webbläsarversion. BankID, externa kontroller och digital inlämning till Bolagsverket är inte anslutna.</p>
+        <p>Skapa din årsredovisning på ett enkelt och strukturerat sätt. Verktyget är kostnadsfritt för K2-aktiebolag utan revisor. Importera SIE, komplettera uppgifterna och exportera en PDF eller en redigerbar fil.</p>
+        <p>Verktyget är en förhandsversion. BankID, externa kontroller och direkt inlämning till Bolagsverket ingår inte.</p>
         <a href="https://www.worktasker.se/" target="_blank" rel="noopener">WorkTasker AB</a>
       </div>
     </div>
@@ -19,13 +16,9 @@ import { getAppFullVersion } from "@/util/configUtils.ts";
         <p>Se <a href="https://www.bfn.se/">Bokföringsnämnden</a> och <a href="https://bolagsverket.se/">Bolagsverket</a> för vägledning.</p>
       </div>
     </div>
-    <div class="col-12">
-      <div class="card p-4">
-        <h3 class="h5">Öppen källkod</h3>
-        <p>Bygger på Gredor Frontend, copyright Potatron Tech AB, och distribueras under AGPLv3 med tilläggsklausulen för sammansättning. Programmet tillhandahålls utan garanti.</p>
-        <p><a href="https://github.com/tarekkasim/worktasker-arsredovisning" target="_blank" rel="noopener">Källkod för WorkTasker-versionen och licens</a> · <a href="https://github.com/GredorTools/gredor-frontend" target="_blank" rel="noopener">Originalprojektet</a></p>
-        <span class="small text-muted">Version: {{ getAppFullVersion() }}</span>
-      </div>
+    <div class="col-12 d-flex flex-wrap justify-content-between align-items-center gap-3">
+      <RouterLink to="/">Tillbaka till årsredovisningen</RouterLink>
+      <RouterLink to="/licens">Licens och källkod</RouterLink>
     </div>
   </div>
 </template>

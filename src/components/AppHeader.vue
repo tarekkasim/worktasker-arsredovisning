@@ -148,7 +148,7 @@ async function exportIXBRL() {
           <span class="brand-mark" aria-hidden="true">W</span>
           <span class="brand-text"><strong>WorkTasker</strong><small>Årsredovisning</small></span>
         </span>
-        <span v-if="environmentName" aria-label="Miljö" class="environment">{{
+        <span v-if="environmentName && environmentName !== 'Beta'" aria-label="Miljö" class="environment">{{
           environmentName
         }}</span>
       </h1>

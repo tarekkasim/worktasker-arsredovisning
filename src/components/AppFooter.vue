@@ -1,32 +1,26 @@
-<script lang="ts" setup>
-/**
- * Applikationens sidfot. I princip en wrapper av "Om WorkTasker Årsredovisning"-komponenten med
- * egen rubrik och bakgrund.
- */
-
-import AppAbout from "@/components/AppAbout.vue";
-</script>
-
 <template>
-  <aside aria-label="Om WorkTasker Årsredovisning">
-    <hr aria-hidden="true" />
-
-    <h2>Om WorkTasker Årsredovisning</h2>
-
-    <AppAbout />
-  </aside>
+  <footer class="worktasker-footer" aria-label="Information om WorkTasker">
+    <strong>WorkTasker Årsredovisning</strong>
+    <nav aria-label="Information och villkor">
+      <RouterLink to="/om">Om tjänsten</RouterLink>
+      <RouterLink to="/licens">Licens och källkod</RouterLink>
+    </nav>
+  </footer>
 </template>
 
-<style lang="scss" scoped>
-@import "@/assets/_variables.scss";
-
-aside {
-  background-color: $background-dark;
-}
-
-h2 {
-  text-align: center;
-  margin-top: $spacing-xxl + $spacing-sm;
-  margin-bottom: $spacing-xl;
+<style scoped lang="scss">
+.worktasker-footer {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 1rem;
+  padding: 1.25rem 1.75rem;
+  border-top: 1px solid #dfe6ef;
+  background: #f7f9fc;
+  color: #00102e;
+  font-size: .9rem;
+  nav { display: flex; flex-wrap: wrap; gap: 1.5rem; }
+  a { color: #00102e; text-decoration: underline; text-underline-offset: .2em; }
 }
 </style>
