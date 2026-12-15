@@ -72,6 +72,7 @@ onMounted(() => {
     <button class="btn btn-outline-primary" type="button" @click="refresh">
       <i class="bi bi-credit-card"></i> Betalning och kvitto
     </button>
+    <Teleport to="body">
     <div v-if="open" class="payment-panel shadow rounded border p-3" role="region" aria-label="Betalning">
       <div class="d-flex justify-content-between align-items-center">
         <strong>WorkTasker Årsredovisning</strong>
@@ -97,16 +98,21 @@ onMounted(() => {
       <button v-if="order?.order_id" class="btn btn-link" :disabled="busy" type="button" @click="saveReference">Spara privat betalningsreferens</button>
       <button class="btn btn-link" :disabled="busy" type="button" @click="restoreReference">Återställ betalningsreferens</button>
     </div>
+    </Teleport>
   </div>
 </template>
 
 <style scoped>
 .payment-panel {
   background: white;
-  position: absolute;
-  bottom: calc(100% + .5rem);
-  right: 0;
-  width: min(340px, 85vw);
-  z-index: 999;
+  position: fixed;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  max-height: 85vh;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  width: min(440px, 92vw);
+  z-index: 1050;
 }
 </style>
