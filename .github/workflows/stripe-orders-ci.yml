@@ -52,7 +52,7 @@ jobs:
           server_pid=$!
           trap 'kill "$server_pid" || true' EXIT
           for i in {1..20}; do curl -fsS http://127.0.0.1:4173/betalning-preview/ -o /dev/null && break; sleep 1; done
-          npx cypress run --browser electron --spec cypress/e2e/worktasker-synthetic.cy.js --config baseUrl=http://127.0.0.1:4173,video=false
+          npx cypress run --browser electron --spec cypress/e2e/worktasker-synthetic.cy.js --config baseUrl=http://127.0.0.1:4173,video=true
       - name: Render synthetic report to PDF
         run: |
           report="$GITHUB_WORKSPACE/cypress/downloads/worktasker-synthetic-report.html"
@@ -71,6 +71,7 @@ jobs:
           path: |
             cypress/downloads/worktasker-synthetic-report.*
             cypress/screenshots/
+            cypress/videos/
           if-no-files-found: ignore
       - uses: actions/upload-artifact@v4
         with:
