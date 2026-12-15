@@ -105,6 +105,7 @@ const signaturesAreFilledAndValid = computed(() => {
 
 const requiredFieldsAreFilled = computed(() => {
   return (
+    props.arsredovisning.foretagsinformation.foretagsnamn.trim() &&
     orgnrIsFilledAndValid.value &&
     invalidVerksamhetsar.value.length < 1 &&
     dateIsFilledAndValid.value &&
@@ -317,6 +318,7 @@ watch(
       "
     >
       <h5>Kontrollresultat</h5>
+      <p v-if="!arsredovisning.foretagsinformation.foretagsnamn.trim()" class="alert alert-danger" role="alert">Fyll i företagsnamnet under Grunduppgifter.</p>
 
       <div
         v-if="!orgnrIsFilledAndValid"
@@ -453,9 +455,11 @@ watch(
     </template>
 
     <div v-else>
-      <p>Verktygets automatiska förkontroller hittade inga anmärkningar.</p>
+      <p>De automatiska kontrollerna av uppgifter och belopp är klara.</p>
     </div>
 
+    <p v-if="ixbrl?.includes('[...]')" class="alert alert-warning" role="alert">Det finns text kvar att fylla i. Leta efter [...] i förhandsgranskningen och ersätt med företagets uppgifter.</p>
+    <p v-if="ixbrl">Kontrollera även listan <strong>Att åtgärda</strong>. Manuella uppgifter kontrolleras inte automatiskt.</p>
     <CommonWizardButtons
       :next-button-disabled="!ixbrl || !requiredFieldsAreFilled"
       :previous-button-hidden="currentStepNumber === 1"

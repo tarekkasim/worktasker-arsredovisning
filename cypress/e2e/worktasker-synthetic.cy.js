@@ -26,7 +26,7 @@ describe("WorkTasker annual report in a subdirectory", () => {
         win.sessionStorage.setItem("WorkTaskerOrderTestAccess", "synthetic-only");
         cy.stub(win, "confirm").returns(false).as("paymentPrompt");
         cy.stub(win, "alert").as("paymentAlert");
-        cy.stub(win, "open").returns({
+        cy.stub(win, "open").onFirstCall().returns(null).onSecondCall().returns({
           document: {
             open: () => {},
             write: cy.stub().as("printDocument"),
@@ -43,6 +43,7 @@ describe("WorkTasker annual report in a subdirectory", () => {
     cy.contains("button", "Nästa", { timeout: 30000 }).should("be.enabled").click();
     cy.contains("button", "Spara kopia").click();
     cy.get("@paymentPrompt").should("have.been.called");
+    cy.contains("Kopian sparades inte.").should("be.visible");
     cy.contains("button", "Nästa").should("be.disabled");
     cy.get('[aria-label="Close"]').filter(":visible").click();
 
@@ -74,6 +75,10 @@ describe("WorkTasker annual report in a subdirectory", () => {
     cy.contains("button", "Nästa").should("be.enabled").click();
     cy.contains("button", "Skriv ut / PDF").click();
     cy.wait("@syntheticPayment");
+    cy.get("@paymentAlert").should("have.been.calledWithMatch", /Utskriftsfönstret/);
+    cy.contains("button", "Nästa").should("be.disabled");
+    cy.contains("button", "Skriv ut / PDF").click();
+    cy.wait("@syntheticPayment");
     cy.get("@printDocument").should("have.been.calledWithMatch", /<ix:nonFraction/);
     cy.get("@printDocument").should("have.been.calledWithMatch", /@font-face/);
     cy.contains("button", "Nästa").should("be.enabled").click();
@@ -94,7 +99,7 @@ describe("WorkTasker annual report in a subdirectory", () => {
     cy.contains("button", "Nästa", { timeout: 30000 }).should("be.enabled").click();
     cy.contains("button", "Spara kopia").click();
     cy.wait("@syntheticPayment");
-    cy.get("@paymentAlert").should("have.been.called");
+    cy.get("@paymentAlert").should("have.been.calledWithMatch", /aktiv produktionsorder/);
     cy.contains("button", "Nästa").should("be.disabled");
   });
 });
@@ -127,7 +132,7 @@ describe("New customer SIE import through paid export", () => {
         win.sessionStorage.setItem("WorkTaskerOrderTestAccess", "synthetic-only");
         cy.stub(win, "confirm").returns(false).as("paymentPrompt");
         cy.stub(win, "alert").as("paymentAlert");
-        cy.stub(win, "open").returns({
+        cy.stub(win, "open").onFirstCall().returns(null).onSecondCall().returns({
           document: {
             open: () => {},
             write: cy.stub().as("printDocument"),
@@ -168,6 +173,7 @@ describe("New customer SIE import through paid export", () => {
     cy.contains("button", "Nästa", { timeout: 30000 }).should("be.enabled").click();
     cy.contains("button", "Spara kopia").click();
     cy.get("@paymentPrompt").should("have.been.called");
+    cy.contains("Kopian sparades inte.").should("be.visible");
     cy.contains("button", "Nästa").should("be.disabled");
     cy.get('[aria-label="Close"]').filter(":visible").click();
 
@@ -199,6 +205,10 @@ describe("New customer SIE import through paid export", () => {
     cy.contains("button", "Nästa").should("be.enabled").click();
     cy.contains("button", "Skriv ut / PDF").click();
     cy.wait("@syntheticPayment");
+    cy.get("@paymentAlert").should("have.been.calledWithMatch", /Utskriftsfönstret/);
+    cy.contains("button", "Nästa").should("be.disabled");
+    cy.contains("button", "Skriv ut / PDF").click();
+    cy.wait("@syntheticPayment");
     cy.get("@printDocument").should("have.been.calledWithMatch", /<ix:nonFraction/);
     cy.get("@printDocument").should("have.been.calledWithMatch", /@font-face/);
     cy.contains("button", "Nästa").should("be.enabled").click();
@@ -221,7 +231,7 @@ describe("New customer SIE import through paid export", () => {
     cy.contains("button", "Nästa", { timeout: 30000 }).should("be.enabled").click();
     cy.contains("button", "Spara kopia").click();
     cy.wait("@syntheticPayment");
-    cy.get("@paymentAlert").should("have.been.called");
+    cy.get("@paymentAlert").should("have.been.calledWithMatch", /aktiv produktionsorder/);
     cy.contains("button", "Nästa").should("be.disabled");
   });
 });

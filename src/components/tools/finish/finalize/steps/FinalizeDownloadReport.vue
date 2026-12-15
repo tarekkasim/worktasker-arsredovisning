@@ -34,8 +34,7 @@ async function exportUnsignedPdf() {
   }
 
   if (!(await ensureWorkTaskerExport(props.arsredovisning))) return;
-  printDocument(props.ixbrl);
-  hasDownloadedPdf.value = true;
+  hasDownloadedPdf.value = printDocument(props.ixbrl);
 }
 </script>
 

@@ -17,7 +17,8 @@ import type { DataContainer } from "@/model/DataContainer.ts";
 import { requestSaveFile } from "@/util/fileUtils.ts";
 import CommonModalSubtitle from "@/components/common/CommonModalSubtitle.vue";
 import { formatDateForFilename } from "@/util/formatUtils.ts";
-import { ensureWorkTaskerExport } from "@/util/worktaskerPayment.ts";
+import { ref } from "vue";
+import { ensureWorkTaskerExport, isPaidExportEnabled } from "@/util/worktaskerPayment.ts";
 
 const props = defineProps<
   CommonStepProps & {
@@ -36,8 +37,14 @@ const hasDownloadedGredorfardig = defineModel<boolean>(
 
 const emit = defineEmits<CommonWizardButtonsEmits>();
 
+const exportStopped = ref(false);
+const paidExport = isPaidExportEnabled();
 async function exportGredorfardig() {
-  if (!(await ensureWorkTaskerExport(props.arsredovisning))) return;
+  exportStopped.value = false;
+  if (!(await ensureWorkTaskerExport(props.arsredovisning))) {
+    exportStopped.value = true;
+    return;
+  }
   const dataContainer: DataContainer<Arsredovisning> = {
     dataType: "arsredovisning_fardig",
     version: 1,
@@ -62,6 +69,8 @@ async function exportGredorfardig() {
 
     <p>Med den här kopian kan du öppna årsredovisningen i WorkTasker igen.
       Välj <strong>Öppna</strong> i verktyget och leta upp filen på datorn.</p>
+    <p v-if="paidExport && !hasDownloadedGredorfardig">Kopia och PDF ingår i samma köp (248,75 kr inkl. moms). Välj <strong>Spara kopia</strong> för att kontrollera betalningen.</p>
+    <p v-if="exportStopped && !hasDownloadedGredorfardig" role="status" class="alert alert-warning">Kopian sparades inte. Välj Spara kopia för att försöka igen. Har du redan betalat? Stäng guiden och välj Betalning och kvitto → Kontrollera status.</p>
     <div class="file-zone">
       <div class="download-zone">
         <button class="btn btn-primary" @click="exportGredorfardig">

@@ -168,7 +168,8 @@ export async function convertVueHTMLToiXBRL(
 export function printDocument(doc: string) {
   const printWindow = window.open("", "", "popup,width=800,height=800");
   if (!printWindow) {
-    return;
+    window.alert('Utskriftsfönstret kunde inte öppnas. Tillåt popupfönster för den här sidan och försök igen.');
+    return false;
   }
 
   /* eslint-disable no-useless-escape */
@@ -185,6 +186,7 @@ export function printDocument(doc: string) {
   printWindow.document.open();
   printWindow.document.write(htmlToWrite);
   printWindow.document.close();
+  return true;
 }
 
 /**
