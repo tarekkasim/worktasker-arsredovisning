@@ -1,8 +1,6 @@
 <script lang="ts" setup>
 /**
- * Välkomstskärm som visas första gången användaren öppnar applikationen.
- * Visar valmöjligheter för att skapa ny, öppna befintlig eller visa exempel
- * på årsredovisning. Skärmen visas endast vid första användning.
+ * Startsida med möjlighet att återgå till det lokala utkastet.
  */
 
 import { useGredorStorage } from "@/components/common/composables/useGredorStorage.ts";
@@ -24,7 +22,11 @@ const arsredovisning = defineModel<Arsredovisning>("arsredovisning", {
   required: true,
 });
 
-const showFirstLaunchScreen = useGredorStorage(
+const showFirstLaunchScreen = defineModel<boolean>("visible", { required: true });
+
+// Äldre versioner sparade false när användaren gick vidare till redigeraren.
+// Autosparningen i sig finns även för en tom mall.
+const firstVisit = useGredorStorage(
   "AppShowFirstLaunchScreen",
   true,
 );
@@ -36,6 +38,16 @@ const newArsredovisningModal =
   ref<ComponentExposed<typeof EditNewArsredovisningModal>>();
 
 const isRunningOnMobile = isMobile();
+
+function openDraft(value: Arsredovisning) {
+  if (!firstVisit.value && !window.confirm(
+    "Det här ersätter ditt lokala utkast. Vill du fortsätta? Välj Avbryt om du vill spara utkastet på datorn först.",
+  )) return;
+
+  arsredovisning.value = value;
+  firstVisit.value = false;
+  showFirstLaunchScreen.value = false;
+}
 
 // Hantering av knappar
 async function showNewArsredovisningModal() {
@@ -62,11 +74,10 @@ async function importFile() {
         "arsredovisning_fardig",
       ]).data;
       upgradeArsredovisningObject(arsredovisningInput);
-      arsredovisning.value = arsredovisningInput;
+      openDraft(arsredovisningInput);
     } catch {
       showMessageModal("Filen är ogiltig och kan inte öppnas.");
     }
-    showFirstLaunchScreen.value = false;
   }
 }
 
@@ -75,10 +86,7 @@ function showExampleArsredovisning() {
     return; // Förhindra flera klick
   }
 
-  arsredovisning.value = createArsredovisningFromTemplate(
-    exampleArsredovisning,
-  );
-  showFirstLaunchScreen.value = false;
+  openDraft(createArsredovisningFromTemplate(exampleArsredovisning));
 }
 
 // Callbacks
@@ -87,8 +95,7 @@ function onArsredovisningCreated(value: Arsredovisning) {
     return; // Förhindra flera klick
   }
 
-  arsredovisning.value = value;
-  showFirstLaunchScreen.value = false;
+  openDraft(value);
 }
 </script>
 
@@ -104,7 +111,12 @@ function onArsredovisningCreated(value: Arsredovisning) {
             <p class="welcome-note">Prova gratis just nu. Planerat pris är 199 kr exkl. moms per bolag och räkenskapsår. Digital inlämning och BankID ingår inte.</p>
           </div>
           <div class="welcome-actions">
-            <button class="action-card primary-action" data-testid="first-launch-screen-new-arsredovisning-button" @click="showNewArsredovisningModal">
+            <button v-if="!firstVisit" class="action-card primary-action" data-testid="resume-draft" @click="showFirstLaunchScreen = false">
+              <i class="bi bi-pencil-square" aria-hidden="true"></i>
+              <span><strong>Fortsätt med utkast</strong><small>Senast sparat i den här webbläsaren</small></span>
+              <i class="bi bi-arrow-right" aria-hidden="true"></i>
+            </button>
+            <button class="action-card" :class="{ 'primary-action': firstVisit }" data-testid="first-launch-screen-new-arsredovisning-button" @click="showNewArsredovisningModal">
               <i class="bi bi-file-earmark-plus" aria-hidden="true"></i>
               <span><strong>Skapa årsredovisning</strong><small>Starta från grunden eller importera SIE</small></span>
               <i class="bi bi-arrow-right" aria-hidden="true"></i>

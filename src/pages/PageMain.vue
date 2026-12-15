@@ -59,10 +59,7 @@ const { getIXBRL } = useGetIXBRL(arsredovisning, renderMain);
 useHorizontalDrag(mainRef, handleRef, editorRef, rendererRef, 700, 320);
 
 // Startruta
-const showFirstLaunchScreen = useGredorStorage(
-  "AppShowFirstLaunchScreen",
-  true,
-);
+const showFirstLaunchScreen = ref(true);
 
 // Tooltip för rundtur - visas automatiskt när sidan laddas första gången, så
 // fort "Välkommen till Gredor"-rutan är borta
@@ -124,6 +121,7 @@ function endTour() {
   <AppPage :show-messages="false">
     <template #header>
       <AppHeader
+        @home="showFirstLaunchScreen = true"
         v-model:arsredovisning="arsredovisning"
         :get-ixbrl-for-preview="getIXBRL"
       >
@@ -198,7 +196,10 @@ function endTour() {
       </div>
     </div>
 
-    <AppFirstLaunchScreen v-model:arsredovisning="arsredovisning" />
+    <AppFirstLaunchScreen
+      v-model:visible="showFirstLaunchScreen"
+      v-model:arsredovisning="arsredovisning"
+    />
 
     <VueOnboardingTour
       ref="tour"

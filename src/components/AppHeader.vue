@@ -33,6 +33,8 @@ const props = defineProps<{
 /** Årsredovisningen som redigeras i applikationen. */
 const arsredovisning = defineModel<Arsredovisning>("arsredovisning");
 
+const emit = defineEmits<{ home: [] }>();
+
 const environmentName = getConfigValue("VITE_ENV_NAME");
 
 // Ny årsredovisning
@@ -144,10 +146,16 @@ async function exportIXBRL() {
   >
     <div class="site-title">
       <h1>
-        <span class="worktasker-brand" aria-label="WorkTasker Årsredovisning">
+        <a
+          class="worktasker-brand"
+          href="#/"
+          aria-label="WorkTasker Årsredovisning – till startsidan"
+          title="Till startsidan"
+          @click="emit('home')"
+        >
           <span class="brand-mark" aria-hidden="true">W</span>
           <span class="brand-text"><strong>WorkTasker</strong><small>Årsredovisning</small></span>
-        </span>
+        </a>
         <span v-if="environmentName && environmentName !== 'Beta'" aria-label="Miljö" class="environment">{{
           environmentName
         }}</span>
@@ -269,6 +277,7 @@ header {
     align-items: center;
 
     .worktasker-brand {
+      text-decoration: none;
       display: flex;
       align-items: center;
       gap: 0.65rem;
