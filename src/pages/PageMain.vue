@@ -121,7 +121,7 @@ function endTour() {
 }
 </script>
 <template>
-  <AppPage :show-messages="!showFirstLaunchScreen">
+  <AppPage :show-messages="false">
     <template #header>
       <AppHeader
         v-model:arsredovisning="arsredovisning"
@@ -177,7 +177,7 @@ function endTour() {
         role="note"
       >
         <strong>
-          <i class="bi bi-arrow-down-square-fill"></i>Mer information om Gredor
+          <i class="bi bi-arrow-down-square-fill"></i>Mer information om verktyget
           finns nedan!<i class="bi bi-arrow-down-square-fill"></i>
         </strong>
       </div>

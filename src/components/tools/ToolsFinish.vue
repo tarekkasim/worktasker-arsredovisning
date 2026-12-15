@@ -7,7 +7,6 @@
 import type { Arsredovisning } from "@/model/arsredovisning/Arsredovisning.ts";
 import { nextTick, ref } from "vue";
 import type { ComponentExposed } from "vue-component-type-helpers";
-import SendWizard from "@/components/tools/finish/send/SendWizard.vue";
 import FinalizeWizard from "@/components/tools/finish/finalize/FinalizeWizard.vue";
 import type { TodoList } from "@/model/todolist/TodoList.ts";
 
@@ -23,8 +22,6 @@ const todoList = defineModel<TodoList>("todoList", {
 
 const finalizeWizardRenderId = ref<number>(0);
 const finalizeWizard = ref<ComponentExposed<typeof FinalizeWizard>>();
-const sendWizardRenderId = ref<number>(0);
-const sendWizard = ref<ComponentExposed<typeof SendWizard>>();
 
 async function showFinalizeWizard() {
   finalizeWizardRenderId.value++; // Så att komponenten nollställs
@@ -32,11 +29,6 @@ async function showFinalizeWizard() {
   finalizeWizard.value?.show(); // Nu kan vi visa modalen
 }
 
-async function showSendWizard() {
-  sendWizardRenderId.value++; // Så att komponenten nollställs
-  await nextTick(); // Vänta tills den har uppdaterats
-  sendWizard.value?.show(); // Nu kan vi visa modalen
-}
 </script>
 
 <template>
@@ -48,18 +40,7 @@ async function showSendWizard() {
     >
       Färdigställ inför årsstämma
     </button>
-    <button
-      class="btn btn-primary d-flex align-items-center"
-      data-testid="show-send-wizard-button"
-      @click="showSendWizard"
-    >
-      <img
-        alt="Kräver BankID"
-        src="/src/assets/img/BankID_logo_white.svg"
-        style="width: 1.5rem; height: auto"
-      />
-      Ladda upp till Bolagsverket efter årsstämma
-    </button>
+
   </div>
 
   <FinalizeWizard
@@ -69,11 +50,7 @@ async function showSendWizard() {
     :arsredovisning="arsredovisning"
     instance-id="ToolsFinish"
   />
-  <SendWizard
-    :key="sendWizardRenderId"
-    ref="sendWizard"
-    instance-id="ToolsFinish"
-  />
+
 </template>
 
 <style lang="scss" scoped></style>

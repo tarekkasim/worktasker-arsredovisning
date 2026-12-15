@@ -67,7 +67,7 @@ function exportGredorfardig() {
 
       <p>
         Du kommer behöva .gredorfardig-filen senare när du laddar upp
-        årsredovisningen till Bolagsverket.
+        årsredovisningen separat.
       </p>
     </div>
 

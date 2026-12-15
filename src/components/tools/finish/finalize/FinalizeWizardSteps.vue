@@ -8,19 +8,11 @@
  * validering och nedladdning av nödvändiga filer.
  */
 
-import { computed, onBeforeUnmount, onMounted, ref } from "vue";
+import { onBeforeUnmount, onMounted, ref } from "vue";
 import type { Arsredovisning } from "@/model/arsredovisning/Arsredovisning.ts";
-import CommonValidateReport from "@/components/tools/finish/common/steps/CommonValidateReport.vue";
-import CommonBolagsverketAgreement from "@/components/tools/finish/common/steps/CommonBolagsverketAgreement.vue";
-import FinalizeRequestInformation from "@/components/tools/finish/finalize/steps/FinalizeRequestInformation.vue";
 import FinalizeDownloadReport from "@/components/tools/finish/finalize/steps/FinalizeDownloadReport.vue";
 import type { ComponentExposed } from "vue-component-type-helpers";
 import CommonModal from "@/components/common/CommonModal.vue";
-import CommonBankIdLogin from "@/components/tools/finish/common/steps/CommonBankIdLogin.vue";
-import {
-  useGredorStorage,
-  type WrappedType,
-} from "@/components/common/composables/useGredorStorage.ts";
 import FinalizeReminder from "@/components/tools/finish/finalize/steps/FinalizeReminder.vue";
 import FinalizeDownloadGredor from "@/components/tools/finish/finalize/steps/FinalizeDownloadGredor.vue";
 import FinalizeFinish from "@/components/tools/finish/finalize/steps/FinalizeFinish.vue";
@@ -42,28 +34,12 @@ const todoList = defineModel<TodoList>("todoList", {
   required: true,
 });
 
-const callBolagsverket = useGredorStorage<WrappedType<boolean | null>>(
-  "FinalizeCallBolagsverket",
-  { wrappedValue: null },
-);
-const personalNumber = useGredorStorage<string>("UserPersonalNumber", "");
 const ixbrl = ref<string | null>(null);
 const hasDownloadedGredorfardig = ref<boolean>(false);
 const hasDownloadedPdf = ref<boolean>(false);
 
-const numSteps = computed(() => (callBolagsverket.value.wrappedValue ? 9 : 6));
-
-const currentStep = ref<
-  | "reminder"
-  | "gredorValidation"
-  | "requestInformation"
-  | "bankIdLogin"
-  | "bolagsverketAgreement"
-  | "validateReport"
-  | "downloadGredor"
-  | "downloadReport"
-  | "finish"
->("reminder");
+const numSteps = 5;
+const currentStep = ref<"reminder" | "gredorValidation" | "downloadGredor" | "downloadReport" | "finish">("reminder");
 
 // Generering av iXBRL - sker i bakgrunden
 const renderMain = ref<ComponentExposed<typeof RenderMain>>();
@@ -116,76 +92,22 @@ onBeforeUnmount(() => {
     :num-steps="numSteps"
     class="limit-width"
     @go-to-previous-step="currentStep = 'reminder'"
-    @go-to-next-step="currentStep = 'requestInformation'"
-  />
-  <FinalizeRequestInformation
-    v-if="currentStep === 'requestInformation'"
-    v-model:call-bolagsverket="callBolagsverket.wrappedValue"
-    v-model:personal-number="personalNumber"
-    :arsredovisning="arsredovisning"
-    :current-step-number="3"
-    :num-steps="numSteps"
-    class="limit-width"
-    @go-to-previous-step="currentStep = 'gredorValidation'"
-    @go-to-next-step="
-      currentStep = callBolagsverket.wrappedValue
-        ? 'bankIdLogin'
-        : 'downloadGredor'
-    "
-  />
-  <CommonBankIdLogin
-    v-if="currentStep === 'bankIdLogin'"
-    :current-step-number="4"
-    :num-steps="numSteps"
-    :personal-number="personalNumber"
-    allow-skip
-    class="limit-width"
-    @go-to-previous-step="currentStep = 'requestInformation'"
-    @go-to-next-step="currentStep = 'bolagsverketAgreement'"
-  />
-  <CommonBolagsverketAgreement
-    v-if="currentStep === 'bolagsverketAgreement' && arsredovisning != null"
-    :arsredovisning="arsredovisning"
-    :current-step-number="5"
-    :num-steps="numSteps"
-    class="limit-width"
-    @go-to-previous-step="currentStep = 'bankIdLogin'"
-    @go-to-next-step="currentStep = 'validateReport'"
-  />
-  <CommonValidateReport
-    v-if="
-      currentStep === 'validateReport' &&
-      arsredovisning != null &&
-      ixbrl != null
-    "
-    v-model:todo-list="todoList"
-    :arsredovisning="arsredovisning"
-    :current-step-number="6"
-    :ixbrl="ixbrl"
-    :num-steps="numSteps"
-    class="limit-width"
-    discard-faststallelseintyg-validations
-    @go-to-previous-step="currentStep = 'bolagsverketAgreement'"
     @go-to-next-step="currentStep = 'downloadGredor'"
   />
   <FinalizeDownloadGredor
     v-if="currentStep === 'downloadGredor'"
     v-model:has-downloaded-gredorfardig="hasDownloadedGredorfardig"
     :arsredovisning="arsredovisning"
-    :current-step-number="callBolagsverket.wrappedValue ? 7 : 4"
+    :current-step-number="3"
     :num-steps="numSteps"
     class="limit-width"
-    @go-to-previous-step="
-      currentStep = callBolagsverket.wrappedValue
-        ? 'validateReport'
-        : 'requestInformation'
-    "
+    @go-to-previous-step="currentStep = 'gredorValidation'"
     @go-to-next-step="currentStep = 'downloadReport'"
   />
   <FinalizeDownloadReport
     v-if="currentStep === 'downloadReport' && ixbrl != null"
     v-model:has-downloaded-pdf="hasDownloadedPdf"
-    :current-step-number="callBolagsverket.wrappedValue ? 8 : 5"
+    :current-step-number="4"
     :ixbrl="ixbrl"
     :num-steps="numSteps"
     class="limit-width"
@@ -195,7 +117,7 @@ onBeforeUnmount(() => {
   <FinalizeFinish
     v-if="currentStep === 'finish'"
     :arsredovisning="arsredovisning"
-    :current-step-number="callBolagsverket.wrappedValue ? 9 : 6"
+    :current-step-number="5"
     :ixbrl="ixbrl"
     :num-steps="numSteps"
     class="limit-width"

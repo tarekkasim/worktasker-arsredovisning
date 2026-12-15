@@ -18,14 +18,8 @@ import { mapSieFileIntoArsredovisning } from "@/util/sieUtils.ts";
 import CommonWizardButtons from "@/components/common/CommonWizardButtons.vue";
 import type { ComponentExposed } from "vue-component-type-helpers";
 import { useModalStore } from "@/components/common/composables/useModalStore.ts";
-import {
-  AvgivandeLikvidator,
-  AvgivandeStyrelsen,
-  AvgivandeStyrelsenOchVD,
-} from "@/data/avgivande.ts";
 import { addTodoListItem } from "@/model/todolist/TodoList.ts";
 import CommonWizardSteps from "@/components/common/CommonWizardSteps.vue";
-import { useCompanyRecordsApi } from "@/api/composables/useCompanyRecordsApi.ts";
 import CommonOrgnrInput, {
   type OrgnrValidationStatus,
 } from "@/components/common/CommonOrgnrInput.vue";
@@ -59,19 +53,6 @@ const orgnrValidationStatus = ref<OrgnrValidationStatus>("awaiting_input");
 const busy = ref<boolean>(false);
 
 const { showMessageModal } = useModalStore();
-const { fetchCompanyRecords } = useCompanyRecordsApi({
-  apiErrorHandler: (message, statusCode) => {
-    if (statusCode >= 400 && statusCode <= 499) {
-      showMessageModal(message, "Fel");
-    } else {
-      throw new Error(message);
-    }
-  },
-  exceptionHandler: (e) => {
-    throw e;
-  },
-});
-
 /**
  * Hanterar SIE-filen som användaren har valt och importerar dess innehåll till
  * årsredovisningen.
@@ -133,22 +114,8 @@ function clearSieFileDataFromArsredovisning() {
  * Skapar upp det "slutliga nya" årsredovisningsobjektet, emittar det och
  * stänger modalen.
  */
-async function createArsredovisning() {
+function createArsredovisning() {
   busy.value = true;
-  try {
-    // Hämta uppgifter från Bolagsverket
-    await fetchRecords();
-  } catch (error) {
-    console.error(error);
-    showMessageModal(
-      "Misslyckades med att hämta företagets namn och räkenskapsår från" +
-        " Bolagsverket. Du kan ändå gå vidare och arbeta på din" +
-        " årsredovisning, förutsatt att du redovisar för ett K2-aktiebolag " +
-        " utan revisor.",
-      "Varning",
-    );
-  }
-
   // Lägg till uppgifter i att-åtgärda-listan
   populateTodoList();
 
@@ -161,79 +128,19 @@ async function createArsredovisning() {
 }
 
 /**
- * Fyller i företagsnamn, avgivandeinformation och verksamhetsår i
- * årsredovisningen utifrån aktuellt organisationsnummer. Kontrollerar även om
- * bolaget har krav på revisionsberättelse och visar ett meddelande i så fall.
- */
-async function fetchRecords() {
-  const data = await fetchCompanyRecords({
-    organisationsnummer:
-      arsredovisning.value.foretagsinformation.organisationsnummer,
-  });
-
-  if (!data) {
-    return;
-  }
-
-  // Uppdatera årsredovisningen med data från Bolagsverket
-  arsredovisning.value.foretagsinformation.foretagsnamn = data.foretagsnamn;
-
-  if (data.harLikvidator) {
-    arsredovisning.value.redovisningsinformation.avgivande =
-      AvgivandeLikvidator;
-  } else if (data.harVerkstallandeDirektor) {
-    arsredovisning.value.redovisningsinformation.avgivande =
-      AvgivandeStyrelsenOchVD;
-  } else {
-    arsredovisning.value.redovisningsinformation.avgivande = AvgivandeStyrelsen;
-  }
-
-  arsredovisning.value.verksamhetsarNuvarande.startdatum =
-    data.rakenskapsperioder[0]?.from || "";
-  arsredovisning.value.verksamhetsarNuvarande.slutdatum =
-    data.rakenskapsperioder[0]?.tom || "";
-
-  arsredovisning.value.verksamhetsarTidigare = data.rakenskapsperioder
-    .slice(1)
-    .map((r) => ({
-      startdatum: r.from || "",
-      slutdatum: r.tom || "",
-    }));
-
-  if (data.rakenskapsperioder[0].kravPaRevisionsberattelse === "ja") {
-    showMessageModal(
-      "Bolaget har krav på revisionsberättelse det senaste" +
-        " räkenskapsåret. Observera att Gredor ej har stöd för " +
-        "revisionsberättelser; du kommer ändå kunna skapa en årsredovsining i" +
-        " Gredor, men du kommer inte kunna ladda upp den till Bolagsverket.",
-      "OBS!",
-    );
-  }
-}
-
-/**
  * Populerar att-åtgärda-listan i årsredovisningen utifrån aktuellt värde på
  * arsredovisning, sieFile och sieMessages.
  */
 function populateTodoList() {
-  if (arsredovisning.value.verksamhetsarTidigare.length === 2) {
-    // Pga ett fel hos Bolagsverket hämtas inte alltid det tredje senaste
-    // (före det aktuella) räkenskapsåret automatiskt
-    addTodoListItem(arsredovisning.value.gredorState.todoList, {
-      id: "bolagsverket-tidigare-verksamhetsar-warning",
-      title: "Antal tidigare räkenskapsår",
-      timestamp: Date.now(),
-      tasks: [
-        {
-          text:
-            "Kontrollera under fliken Grunduppgifter att antalet tidigare" +
-            " räkenskapsår stämmer, och korrigera det annars. (På grund av" +
-            " ett fel hos Bolagsverket hämtas inte alltid alla automatiskt.)",
-          complete: false,
-        },
-      ],
-    });
-  }
+  addTodoListItem(arsredovisning.value.gredorState.todoList, {
+    id: "worktasker-verify-company-details",
+    title: "Kontrollera företagsuppgifter",
+    timestamp: Date.now(),
+    tasks: [
+      { text: "Fyll i eller kontrollera företagsnamn, räkenskapsår och tidigare år under Grunduppgifter.", complete: false },
+      { text: "Kontrollera att företaget får använda K2 och inte behöver revisionsberättelse.", complete: false },
+    ],
+  });
 
   if (sieFile.value != null) {
     // Vanliga att göra-uppgifter efter varje SIE-import
@@ -338,8 +245,7 @@ watch(sieFile, () => {
         <h5>Organisationsnummer</h5>
 
         <p>
-          Skriv in företagets organisationsnummer nedan. Gredor hämtar
-          företagets namn och senaste räkenskapsår från Bolagsverket.
+          Skriv in företagets organisationsnummer. Fyll därefter i eller kontrollera namnet och räkenskapsåren under Grunduppgifter. Automatisk hämtning från Bolagsverket är inte ansluten.
         </p>
 
         <CommonOrgnrInput

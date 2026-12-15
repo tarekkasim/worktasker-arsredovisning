@@ -1,6 +1,6 @@
 <script lang="ts" setup>
 /**
- * Applikationens sidfot. I princip en wrapper av "Om Gredor"-komponenten med
+ * Applikationens sidfot. I princip en wrapper av "Om WorkTasker Årsredovisning"-komponenten med
  * egen rubrik och bakgrund.
  */
 
@@ -8,10 +8,10 @@ import AppAbout from "@/components/AppAbout.vue";
 </script>
 
 <template>
-  <aside aria-label="Om Gredor">
+  <aside aria-label="Om WorkTasker Årsredovisning">
     <hr aria-hidden="true" />
 
-    <h2>Om Gredor</h2>
+    <h2>Om WorkTasker Årsredovisning</h2>
 
     <AppAbout />
   </aside>

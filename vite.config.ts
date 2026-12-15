@@ -15,6 +15,7 @@ const appVersion = JSON.stringify(
 
 // https://vite.dev/config/
 export default defineConfig({
+  base: "./",
   define: {
     __APP_VERSION__: appVersion,
   },
@@ -69,7 +70,7 @@ export default defineConfig({
     },
   },
   build: {
-    sourcemap: true,
+    sourcemap: false,
   },
   // Tysta ner deprecationvarningar från Bootstrap.
   css: {

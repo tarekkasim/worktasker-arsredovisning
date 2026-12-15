@@ -204,3 +204,12 @@ input:not(:focus):invalid {
 .popover {
   box-shadow: $shadow;
 }
+
+// WorkTasker brand actions and structure
+.btn-secondary {
+  background: #ffd00a;
+  border-color: #ffd00a;
+  color: #00102e;
+  &:hover, &:focus { background: #efbd00; border-color: #efbd00; color: #00102e; }
+}
+.card { border-radius: 0.875rem; }

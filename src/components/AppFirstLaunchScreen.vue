@@ -64,7 +64,7 @@ async function importFile() {
       upgradeArsredovisningObject(arsredovisningInput);
       arsredovisning.value = arsredovisningInput;
     } catch {
-      showMessageModal("Filen är ogiltig och kan inte öppnas i Gredor.");
+      showMessageModal("Filen är ogiltig och kan inte öppnas.");
     }
     showFirstLaunchScreen.value = false;
   }
@@ -95,57 +95,35 @@ function onArsredovisningCreated(value: Arsredovisning) {
 <template>
   <transition appear name="fade">
     <div v-if="showFirstLaunchScreen" class="first-launch-container">
-      <div class="card text-center d-flex flex-column align-items-center gap-3">
-        <h2>Välkommen till Gredor!</h2>
-
-        <p>
-          Ett verktyg för att skapa årsredovisningar för aktiebolag<br />
-          och ladda upp dem till Bolagsverket, helt gratis.
-        </p>
-
-        <p v-if="isRunningOnMobile">
-          <strong>Obs!</strong> Gredor är inte designat för att användas på små
-          enheter som mobiltelefoner. Kör helst Gredor på en vanlig dator.
-        </p>
-
-        <h4>Vad vill du göra?</h4>
-        <div class="d-flex flex-column gap-3">
-          <button
-            class="btn btn-primary"
-            data-testid="first-launch-screen-new-arsredovisning-button"
-            @click="showNewArsredovisningModal"
-          >
-            <i class="bi bi-file-earmark"></i>Börja på en ny årsredovisning
-          </button>
-          <button
-            class="btn btn-primary"
-            data-testid="first-launch-screen-open-arsredovisning-button"
-            @click="importFile"
-          >
-            <i class="bi bi-folder2-open"></i>Öppna en sparad årsredovisning
-          </button>
-          <button
-            class="btn btn-primary"
-            data-testid="first-launch-screen-example-arsredovisning-button"
-            @click="showExampleArsredovisning"
-          >
-            <i class="bi bi-eye"></i>Visa en exempel-årsredovisning
-          </button>
+      <section class="welcome-shell">
+        <div class="welcome-brand"><span class="brand-mark">W</span><strong>WorkTasker</strong></div>
+        <div class="welcome-content">
+          <div class="welcome-intro">
+            <h2>Din årsredovisning, steg för steg.</h2>
+            <p>Skapa en K2-årsredovisning för ditt aktiebolag utan revisor. Importera bokföringen, fyll i uppgifter och se rapporten direkt.</p>
+            <p class="welcome-note">Kostnadsfri webbläsarversion. Spara filen eller skriv ut som PDF. Digital inlämning och BankID ingår inte.</p>
+          </div>
+          <div class="welcome-actions">
+            <button class="action-card primary-action" data-testid="first-launch-screen-new-arsredovisning-button" @click="showNewArsredovisningModal">
+              <i class="bi bi-file-earmark-plus" aria-hidden="true"></i>
+              <span><strong>Skapa årsredovisning</strong><small>Starta från grunden eller importera SIE</small></span>
+              <i class="bi bi-arrow-right" aria-hidden="true"></i>
+            </button>
+            <button class="action-card" data-testid="first-launch-screen-open-arsredovisning-button" @click="importFile">
+              <i class="bi bi-folder2-open" aria-hidden="true"></i>
+              <span><strong>Öppna sparad fil</strong><small>Fortsätt där du slutade</small></span>
+              <i class="bi bi-arrow-right" aria-hidden="true"></i>
+            </button>
+            <button class="action-card" data-testid="first-launch-screen-example-arsredovisning-button" @click="showExampleArsredovisning">
+              <i class="bi bi-eye" aria-hidden="true"></i>
+              <span><strong>Visa exempel</strong><small>Utforska verktyget med exempeldata</small></span>
+              <i class="bi bi-arrow-right" aria-hidden="true"></i>
+            </button>
+          </div>
         </div>
-
-        <template v-if="!isRunningOnMobile">
-          <hr />
-          <p>
-            <strong>Tips!</strong> Efter att du har börjat på en årsredovisning
-            kommer det att finnas en knapp i övre högra hörnet, som ger dig en
-            rundtur av Gredor.
-          </p>
-          <p>
-            Mer information om Gredor finns nedan – det är bara att skrolla ner
-            lite.
-          </p>
-        </template>
-      </div>
+        <p v-if="isRunningOnMobile" class="welcome-mobile">För bästa redigeringsupplevelse rekommenderas en dator.</p>
+        <div class="welcome-footer"><span>Kontrollera alltid uppgifterna innan årsredovisningen skrivs under.</span><RouterLink to="/om">Om verktyget och källkoden</RouterLink></div>
+      </section>
     </div>
   </transition>
 
@@ -161,49 +139,45 @@ function onArsredovisningCreated(value: Arsredovisning) {
 @import "@/assets/_variables.scss";
 
 .first-launch-container {
-  position: absolute;
-  top: 0;
-  left: 0;
-  width: 100%;
-  height: 100%;
-  background-color: rgba(0, 0, 0, 0.5);
-  backdrop-filter: blur(10px);
-
-  display: flex;
-  justify-content: center;
-  align-items: center;
-
-  .card {
-    padding: $spacing-xxl $spacing-xl;
-
-    button {
-      width: 100%;
-    }
-
-    hr {
-      width: 100%;
-    }
-
-    p {
-      max-width: 60ch;
-
-      &:last-child {
-        margin-bottom: 0;
-      }
-    }
-  }
-
-  &:after {
-    content: "";
-    position: absolute;
-    inset: 0;
-    z-index: -1;
-
-    background: $background-medium;
-    mask: linear-gradient(to bottom, transparent 75%, black 100%);
-  }
+  position: fixed;
+  inset: 0;
+  overflow: auto;
+  background: #e8eef6;
+  display: grid;
+  place-items: center;
+  padding: 1.5rem;
+  z-index: 20;
 }
-
+.welcome-shell {
+  width: min(1050px, 100%);
+  border-radius: 1.4rem;
+  background: #fff;
+  box-shadow: 0 24px 80px rgba(0, 16, 46, 0.16);
+  overflow: hidden;
+  color: #00102e;
+  .welcome-brand {
+    display: flex;
+    align-items: center;
+    gap: 0.8rem;
+    padding: 1.3rem 2rem;
+    border-bottom: 1px solid #e1e8f0;
+    font-size: 1.3rem;
+    .brand-mark { display: grid; place-items: center; background: #ffd00a; color: #00102e; border-radius: 0.65rem; width: 2.6rem; height: 2.6rem; font-weight: 800; }
+  }
+  .welcome-content { display: grid; grid-template-columns: 1fr 1fr; gap: 2.5rem; padding: 2.5rem; align-items: center; }
+  h2 { font-size: clamp(2rem, 3.8vw, 3.35rem); font-weight: 750; line-height: 1.08; letter-spacing: -0.035em; }
+  p { color: #455369; line-height: 1.65; }
+  .welcome-note { background: #f0f4f9; padding: 1rem; border-left: 4px solid #ffd00a; border-radius: 0.6rem; font-size: 0.9rem; }
+  .welcome-actions { display: grid; gap: 0.9rem; }
+  .action-card { display: flex; align-items: center; gap: 1rem; width: 100%; text-align: left; border: 1px solid #c9d4e4; border-radius: 0.9rem; padding: 1.2rem; background: white; color: #00102e; transition: background .16s, border-color .16s; i { font-size: 1.5rem; } span { flex: 1; display: flex; flex-direction: column; } strong { font-size: 1.07rem; } small { margin-top: .2rem; } &:hover { background: #f3f6fa; border-color: #00102e; } }
+  .primary-action { background: #ffd00a; border-color: #ffd00a; &:hover { background: #efbd00; } }
+  .welcome-footer { display: flex; flex-wrap: wrap; justify-content: space-between; gap: .75rem; background: #00102e; color: #fff; padding: 1.1rem 2rem; font-size: .86rem; a { color: #ffd00a; } }
+  .welcome-mobile { padding: 0 1.4rem; }
+}
+@media (max-width: 720px) {
+  .first-launch-container { padding: 0.5rem; place-items: start center; }
+  .welcome-shell .welcome-content { grid-template-columns: 1fr; padding: 1.4rem; gap: 1rem; }
+}
 // Transitions
 .fade-enter-active,
 .fade-leave-active {

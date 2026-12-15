@@ -25,7 +25,7 @@ defineProps<{
 </script>
 
 <template>
-  <main aria-label="Gredor årsredovisningsverktyg">
+  <main aria-label="WorkTasker årsredovisningsverktyg">
     <slot name="header" />
 
     <AppMessages v-if="showMessages" />

@@ -8,7 +8,7 @@ function scrollToTopOfEditor() {
 
 export const tourSteps: OnboardingTourStep[] = [
   {
-    title: "Välkommen till Gredor!",
+    title: "Välkommen till WorkTasker!",
     description:
       "Du kommer nu att få en snabb rundtur genom de olika delarna av tjänsten.",
   },
@@ -38,12 +38,12 @@ export const tourSteps: OnboardingTourStep[] = [
     beforeScript: scrollToTopOfEditor,
     description:
       "<p>" +
-      "Om du valde att få upp en exempel-årsredovisning när du öppnade Gredor" +
+      "Om du valde att få upp en exempel-årsredovisning när du öppnade WorkTasker" +
       " behöver du ju eventuellt börja på din egna. När du är redo för" +
       ' det bör du klicka på knappen "Ny årsredovisning" för att göra det.' +
       "</p>" +
       "<p>" +
-      "Gredor kommer då automatiskt hämta vissa uppgifter från Bolagsverket," +
+      "Fyll i eller kontrollera uppgifter om företaget och räkenskapsåren," +
       " och du kommer även att ha möjlighet att importera en SIE-fil från ditt" +
       " bokföringsprogram om du vill." +
       "</p>",
@@ -54,7 +54,7 @@ export const tourSteps: OnboardingTourStep[] = [
     beforeScript: scrollToTopOfEditor,
     description:
       "<p>" +
-      "I Gredor sparas årsredovisningen automatiskt till din webbläsare, men" +
+      "I WorkTasker sparas årsredovisningen automatiskt till din webbläsare, men" +
       " du bör även spara den till din enhet manuellt med jämna mellanrum" +
       " ifall din webbläsare skulle rensa datat." +
       "</p>" +
@@ -76,20 +76,18 @@ export const tourSteps: OnboardingTourStep[] = [
     },
     description:
       "När du är klar med årsredovisningen använder du verktygen" +
-      " här för att färdigställa och lämna in den till Bolagsverket." +
+      " här för att färdigställa och exportera den." +
       "<ul>" +
       "<li>Verktyget <strong>Färdigställ inför årsstämma</strong> låter dig" +
       " färdigställa årsredovisningen inför företagets årsstämma.</li>" +
-      "<li>Efter årsstämman använder du verktyget <strong>Ladda upp till" +
-      " Bolagsverket efter årsstämma</strong> för att ladda upp" +
-      " årsredovisningen till Bolagsverket (kräver BankID).</li>" +
+      " <li>Inlämning till Bolagsverket görs separat.</li>" +
       "</ul>",
   },
   {
     target: "#about",
     title: "Mer information",
     description:
-      "Mer information om hur Gredor fungerar och vad som är viktigt att tänka" +
+      "Mer information om hur WorkTasker fungerar och vad som är viktigt att tänka" +
       " på hittar du här nere.",
   },
 ];

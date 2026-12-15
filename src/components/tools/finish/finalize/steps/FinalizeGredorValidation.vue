@@ -287,8 +287,8 @@ watch(
     if (errorsAndWarnings?.length > 0) {
       addTodoListItem(todoList.value, {
         id: "gredor-forkontroller",
-        title: "Gredors förkontroller",
-        description: "Följande fel/varningar upptäcktes av Gredor.",
+        title: "Verktygets förkontroller",
+        description: "Följande fel/varningar upptäcktes av verktyget.",
         timestamp: Date.now(),
         tasks: errorsAndWarnings
           .map((utfall) => utfall.text || "")
@@ -306,7 +306,7 @@ watch(
 <template>
   <div>
     <CommonModalSubtitle>
-      Steg {{ currentStepNumber }}/{{ numSteps }}: Gredors förkontroller
+      Steg {{ currentStepNumber }}/{{ numSteps }}: Verktygets förkontroller
     </CommonModalSubtitle>
 
     <div v-if="!ixbrl">Kontrollerar – det kan ta några sekunder…</div>
@@ -453,7 +453,7 @@ watch(
     </template>
 
     <div v-else>
-      <p>Gredors automatiska förkontroller hittade inga anmärkningar.</p>
+      <p>Verktygets automatiska förkontroller hittade inga anmärkningar.</p>
     </div>
 
     <CommonWizardButtons

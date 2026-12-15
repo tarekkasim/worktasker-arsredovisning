@@ -20,7 +20,7 @@ import AppPage from "@/components/AppPage.vue";
     use-fully-scrollable-content
   >
     <template #header>
-      <AppHeader page-title="Om Gredor" />
+      <AppHeader page-title="Om WorkTasker Årsredovisning" />
     </template>
 
     <AppAbout />

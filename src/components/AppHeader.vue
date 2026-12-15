@@ -61,7 +61,7 @@ async function importFile() {
       upgradeArsredovisningObject(arsredovisningInput);
       arsredovisning.value = arsredovisningInput;
     } catch {
-      showMessageModal("Filen är ogiltig och kan inte öppnas i Gredor.");
+      showMessageModal("Filen är ogiltig och kan inte öppnas.");
     }
   }
 }
@@ -144,10 +144,10 @@ async function exportIXBRL() {
   >
     <div class="site-title">
       <h1>
-        <img
-          alt="Gredor – gratis årsredovisning"
-          src="/src/assets/img/logo.svg"
-        />
+        <span class="worktasker-brand" aria-label="WorkTasker Årsredovisning">
+          <span class="brand-mark" aria-hidden="true">W</span>
+          <span class="brand-text"><strong>WorkTasker</strong><small>Årsredovisning</small></span>
+        </span>
         <span v-if="environmentName" aria-label="Miljö" class="environment">{{
           environmentName
         }}</span>
@@ -253,6 +253,9 @@ async function exportIXBRL() {
 @import "@/assets/_variables.scss";
 
 header {
+  background: #fff;
+  padding: $spacing-md;
+  border-radius: 0.875rem;
   padding-bottom: $spacing-md;
   border-bottom: 1px solid $border-color-normal;
 
@@ -265,9 +268,30 @@ header {
     display: flex;
     align-items: center;
 
-    img {
-      height: 52px;
-      aspect-ratio: 200 / 58;
+    .worktasker-brand {
+      display: flex;
+      align-items: center;
+      gap: 0.65rem;
+      white-space: nowrap;
+      color: #00102e;
+      .brand-mark {
+        display: grid;
+        place-items: center;
+        font-size: 1.65rem;
+        width: 3rem;
+        height: 3rem;
+        border-radius: 0.7rem;
+        background: #ffd00a;
+        color: #00102e;
+        font-weight: 800;
+      }
+      .brand-text {
+        display: flex;
+        flex-direction: column;
+        font-size: 1.18rem;
+        line-height: 1.15;
+        small { font-size: 0.76rem; font-weight: 500; margin-top: 0.22rem; }
+      }
     }
 
     .environment {

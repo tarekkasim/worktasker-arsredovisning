@@ -26,9 +26,7 @@ const emit = defineEmits<CommonWizardButtonsEmits>();
     </CommonModalSubtitle>
 
     <p class="mb-0">
-      Har du signerat årsredovisningen? I så fall är företaget redo för
-      årsstämma! Efter årsstämman kan du använda Gredor-funktionen "Ladda upp
-      till Bolagsverket efter årsstämma" för att gå vidare med inlämningen.
+      Granska att årsredovisningen är korrekt och hantera underskrift och årsstämma enligt tillämpliga krav. Digital inlämning ingår inte i denna version; lämna in årsredovisningen separat.
     </p>
 
     <CommonWizardButtons
