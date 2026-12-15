@@ -1,8 +1,9 @@
 <?php
 declare(strict_types=1);
 // Run via CLI as the hosting account. Never place this file under a webroot.
-if(PHP_SAPI!=="cli") exit(1);
-$home=getenv("HOME");
+if(PHP_SAPI!=="cli" && ((string)($_SERVER["REQUEST_METHOD"]??"")!=="" || (string)getenv("REQUEST_METHOD")!=="")) exit(1);
+$home=getenv("HOME") ?: dirname(__DIR__);
+if(realpath(dirname(__DIR__))!==realpath($home)) exit(1);
 if(!$home||!is_dir($home."/arsredovisning.worktasker.se/betalning-test")) exit(1);
 $cfg=$home."/.worktasker-stripe-test.json";
 $code=$home."/.worktasker-stripe-test-access-code";
