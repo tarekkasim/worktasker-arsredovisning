@@ -1,4 +1,5 @@
 <script lang="ts" setup>
+import SigningOptions from "./SigningOptions.vue";
 /**
  * En komponent för att ladda ner den färdigställda årsredovisningen som PDF
  * eller skriva ut den.
@@ -56,8 +57,7 @@ async function exportUnsignedPdf() {
         <li>Välj <strong>Spara som PDF</strong> i listan över skrivare och klicka på <strong>Spara</strong>. För en papperskopia väljer du din skrivare och klickar på <strong>Skriv ut</strong>.</li>
         <li>Kontrollera att du har fått alla sidor och välj sedan <strong>Nästa</strong> här i WorkTasker.</li>
       </ol>
-      <p>Vill du signera digitalt? Du kan använda en separat tjänst som
-        <a href="https://elektronisksignering.se/" target="_blank" rel="noopener noreferrer">elektronisksignering.se</a>.</p>
+      <SigningOptions />
     </div>
 
     <CommonWizardButtons

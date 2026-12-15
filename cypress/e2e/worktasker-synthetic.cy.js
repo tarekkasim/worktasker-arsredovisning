@@ -89,6 +89,8 @@ describe("WorkTasker annual report in a subdirectory", () => {
     cy.get("@printDocument").should("have.been.calledWithMatch", /@font-face/);
     cy.contains("button", "Nästa").should("be.enabled").click();
     cy.contains("Steg 5/5").should("be.visible");
+    cy.contains("a", "Signera själv").should("have.attr", "href", "https://elektronisksignering.se/signera-direkt/");
+    cy.contains("a", "Bjud in fler").should("have.attr", "href", "https://min.ebox.nu/v2.htm");
     cy.contains("Årsredovisningen är inte inskickad.").should("be.visible");
     cy.get("@printDocument").then((spy) => {
       const html = spy.lastCall.args[0].replace(/<script type="text\/javascript">[\s\S]*?<\/script>\s*$/i, "");
@@ -221,6 +223,8 @@ describe("New customer SIE import through paid export", () => {
     cy.get("@printDocument").should("have.been.calledWithMatch", /@font-face/);
     cy.contains("button", "Nästa").should("be.enabled").click();
     cy.contains("Steg 5/5").should("be.visible");
+    cy.contains("a", "Signera själv").should("have.attr", "href", "https://elektronisksignering.se/signera-direkt/");
+    cy.contains("a", "Bjud in fler").should("have.attr", "href", "https://min.ebox.nu/v2.htm");
     cy.contains("Årsredovisningen är inte inskickad.").should("be.visible");
     cy.get("@printDocument").then((spy) => {
       const html = spy.lastCall.args[0].replace(/<script type="text\/javascript">[\s\S]*?<\/script>\s*$/i, "");

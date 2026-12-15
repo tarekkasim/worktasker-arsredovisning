@@ -1,4 +1,5 @@
 <script lang="ts" setup>
+import SigningOptions from "./SigningOptions.vue";
 /**
  * En komponent för att ladda ner en .gredorfardig-fil som innehåller den
  * färdiga årsredovisningen.
@@ -26,6 +27,8 @@ const emit = defineEmits<CommonWizardButtonsEmits>();
     </CommonModalSubtitle>
 
     <p>Kontrollera att alla uppgifter stämmer innan ni skriver under årsredovisningen och håller årsstämman.</p>
+    <SigningOptions />
+    <p>Fastställelseintyget hanteras separat efter årsstämman. Vid digital inlämning undertecknas det i Bolagsverkets e-tjänst.</p>
     <p class="mb-0"><strong>Årsredovisningen är inte inskickad.</strong> Du behöver lämna in den till Bolagsverket separat. Välj <strong>Klar</strong> för att stänga guiden.</p>
 
     <CommonWizardButtons
