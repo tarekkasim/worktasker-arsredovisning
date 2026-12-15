@@ -53,6 +53,25 @@ jobs:
           trap 'kill "$server_pid" || true' EXIT
           for i in {1..20}; do curl -fsS http://127.0.0.1:4173/betalning-preview/ -o /dev/null && break; sleep 1; done
           npx cypress run --browser electron --spec cypress/e2e/worktasker-synthetic.cy.js --config baseUrl=http://127.0.0.1:4173,video=false
+      - name: Render synthetic report to PDF
+        run: |
+          report="$GITHUB_WORKSPACE/cypress/downloads/worktasker-synthetic-report.html"
+          test -s "$report"
+          browser=$(command -v google-chrome || command -v chromium || command -v chromium-browser)
+          "$browser" --headless --no-sandbox --disable-gpu --no-pdf-header-footer --print-to-pdf="$GITHUB_WORKSPACE/cypress/downloads/worktasker-synthetic-report.pdf" "file://$report"
+          test -s cypress/downloads/worktasker-synthetic-report.pdf
+          head -c 5 cypress/downloads/worktasker-synthetic-report.pdf | grep -q '%PDF-'
+          if command -v pdftotext >/dev/null; then
+            pdftotext cypress/downloads/worktasker-synthetic-report.pdf - | grep -qi 'årsredovisning'
+          fi
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: synthetic-browser-evidence
+          path: |
+            cypress/downloads/worktasker-synthetic-report.*
+            cypress/screenshots/
+          if-no-files-found: ignore
       - uses: actions/upload-artifact@v4
         with:
           name: worktasker-order-stage
