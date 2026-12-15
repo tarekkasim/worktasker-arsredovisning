@@ -192,6 +192,7 @@ describe("New customer SIE import through paid export", () => {
     cy.get(".welcome-shell", { timeout: 30000 }).should("be.visible").should(el => {
       expect(el[0].scrollWidth).to.be.at.most(el[0].clientWidth + 1);
     });
+    cy.get(".welcome-brand").should("have.attr","href","./#/");
     cy.contains("button", "Skapa årsredovisning", { timeout: 30000 }).click();
     cy.get(".modal.show").should("be.visible");
     cy.wait(600);
@@ -206,6 +207,7 @@ describe("New customer SIE import through paid export", () => {
     });
     cy.contains(".modal.show button", /^Skapa$/).should("be.enabled").click();
     cy.get(".modal.show").should("not.exist");
+    cy.get("a.worktasker-brand").should("have.attr","href","./#/");
     cy.contains("button", "Visa rapport").click();
     cy.get("#renderer").should("be.visible");
     cy.contains("button", "Redigera").click();
@@ -330,6 +332,8 @@ describe("WorkTasker landing page", () => {
       cy.contains("a", "Starta gratis").click();
       cy.location("pathname").should("eq", "/betalning-preview/verktyg.html");
       cy.contains("button", "Skapa årsredovisning", { timeout: 30000 }).should("be.visible");
+      cy.get(".welcome-brand").click();
+      cy.location("pathname").should("eq","/betalning-preview/");
     }
   });
 });

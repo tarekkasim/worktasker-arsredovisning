@@ -1,7 +1,7 @@
 // Gredor UI-variabler
 
 // Färgpalett
-$primary-color: #00102e; // Grön - Primär accentfärg
+$primary-color: #173e78; // Grön - Primär accentfärg
 $primary-color-light: #233c65; // Ljusgrön - Hover-tillstånd
 $primary-color-dark: #000a1d; // Mörkgrön - Aktiva tillstånd
 $secondary-color: #b17d00; // Vinröd - Sekundär accentfärg
@@ -12,7 +12,7 @@ $warning-color: #ffc107; // Gul - Varningsmeddelanden
 $info-color: #007bff; // Blå - Informationsmeddelanden
 
 // Neutrala färger
-$dark: #00102e; // Mörk text
+$dark: #173e78; // Mörk text
 $mediumdark: #505050; // Mellanmörk text
 $medium: #666666; // Mellanmörk text
 $light: #999999; // Ljus text
@@ -53,9 +53,9 @@ $border-radius: 0.375rem;
 $border-radius-lg: 0.5rem;
 
 // Skuggor
-$shadow-sm: 0 0.125rem 0.25rem rgba(0, 0, 0, 0.075);
-$shadow: 0 0.5rem 1rem rgba(0, 0, 0, 0.15);
-$shadow-lg: 0 1rem 3rem rgba(0, 0, 0, 0.175);
+$shadow-sm: 0 0.125rem 0.25rem rgba(23, 67, 144, 0.075);
+$shadow: 0 0.5rem 1rem rgba(23, 67, 144, 0.15);
+$shadow-lg: 0 1rem 3rem rgba(23, 67, 144, 0.175);
 
 // Övergångar
 $transition-base: all 0.2s ease-in-out;

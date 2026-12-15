@@ -210,54 +210,41 @@ watch(sieFile, () => {
     show-close-button
     title="Ny årsredovisning"
   >
-    <div class="limit-width">
+    <div class="limit-width create-report">
       <CommonWizardSteps
-        :steps="['SIE-import', 'Företagsuppgifter']"
+        :steps="['Bokföring', 'Företag']"
         :current-step-number="currentStep === 'sie-import' ? 1 : 2"
       />
 
       <template v-if="currentStep === 'sie-import'">
-        <h5>Importera bokföring (frivilligt)</h5>
-
-        <p>
-          Har du en SIE-fil från ditt bokföringssystem kan du importera den för
-          att få resultaträkningen, balansräkningen och delar av
-          förvaltningsberättelsen ifyllda automatiskt. Om SIE-filen innehåller
-          ett organisationsnummer fylls även det i automatiskt.
-        </p>
-
-        <p>
-          Efter import bör du kontrollera att fälten blev korrekt ifyllda samt
-          fylla i de uppgifter som återstår – oftast delar av
-          förvaltningsberättelsen och noterna.
-        </p>
-
+        <h5>Hur vill du börja?</h5>
+        <p>Välj en SIE-fil från ditt bokföringsprogram så fyller vi i resultat, balans och delar av förvaltningsberättelsen.</p>
         <CommonFileInput
+          drag-and-drop-text-override="Dra och släpp din SIE-fil här"
           v-model="sieFile"
           :allowed-file-extensions="['.se', '.si', '.sie']"
           :disabled="busy"
           data-testid="new-arsredovisning-sie-file-input"
           allow-delete
         />
+        <p class="manual-hint"><strong>Ingen SIE-fil?</strong> Välj <strong>Fyll i själv</strong> för att börja med en tom årsredovisning.</p>
       </template>
 
       <template v-else>
+        <div v-if="sieFile" class="import-result" role="status"><i class="bi bi-check-circle-fill" aria-hidden="true"></i> Bokföring importerad från {{ sieFile.name }}</div>
         <h5>Organisationsnummer</h5>
-
-        <p>
-          Skriv in företagets organisationsnummer. Fyll därefter i eller kontrollera namnet och räkenskapsåren under Grunduppgifter. Automatisk hämtning från Bolagsverket är inte ansluten.
-        </p>
-
+        <p>{{ sieFile ? "Kontrollera att numret stämmer med företaget i filen." : "Ange aktiebolagets organisationsnummer med tio siffror." }}</p>
         <CommonOrgnrInput
           v-model.trim="arsredovisning.foretagsinformation.organisationsnummer"
           data-testid="new-arsredovisning-modal-orgnr"
           :disabled="busy"
-          placeholder="Skriv företagets organisationsnummer här…"
+          placeholder="XXXXXX-XXXX"
           class="orgnr-input"
           @validation-status-change="
             (validationStatus) => (orgnrValidationStatus = validationStatus)
           "
         />
+        <p class="manual-hint">Efter <strong>Skapa</strong> kan du kontrollera företagsnamn och räkenskapsår under <strong>Grunduppgifter</strong>.</p>
       </template>
     </div>
 
@@ -266,10 +253,10 @@ watch(sieFile, () => {
       :next-button-disabled="busy"
       :next-button-text="
         busy
-          ? 'Vänta – arbetar…'
+          ? 'Läser in filen…'
           : sieFile != null
             ? 'Nästa'
-            : 'Hoppa över import'
+            : 'Fyll i själv'
       "
       previous-button-hidden
       @go-to-next-step="currentStep = 'foretagsuppgifter'"
@@ -282,7 +269,7 @@ watch(sieFile, () => {
         (orgnrValidationStatus !== 'ok' &&
           orgnrValidationStatus !== 'likely_not_aktiebolag')
       "
-      :next-button-text="busy ? 'Vänta – arbetar…' : 'Skapa'"
+      :next-button-text="busy ? 'Skapar årsredovisning…' : 'Skapa'"
       :previous-button-disabled="busy"
       @go-to-previous-step="currentStep = 'sie-import'"
       @go-to-next-step="createArsredovisning"
@@ -294,10 +281,13 @@ watch(sieFile, () => {
 @import "@/assets/_variables.scss";
 
 .limit-width {
-  width: var(--bs-modal-width, 500px);
+  width: min(100%, 36rem); min-width:0; color:#36567e;
+  h5 { color:#133d85; font-weight:750; font-size:1.45rem; letter-spacing:-.03em; }
+  .manual-hint { margin:1.2rem 0 0; font-size:.9rem; line-height:1.55; }
+  .import-result { color:#086759; background:#e2f8f2; padding:.9rem; border-radius:12px; margin-bottom:1.2rem; overflow-wrap:anywhere; }
 }
 
 :deep(.orgnr-input) {
-  width: 75%;
+  width: 100%;
 }
 </style>

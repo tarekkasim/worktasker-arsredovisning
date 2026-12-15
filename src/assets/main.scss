@@ -213,3 +213,43 @@ input:not(:focus):invalid {
   &:hover, &:focus { background: #efbd00; border-color: #efbd00; color: #00102e; }
 }
 .card { border-radius: 0.875rem; }
+
+// WorkTasker interface. Report typography stays in the renderer.
+body { background:#eff5fd; }
+body .modal-backdrop { background:#143e84; --bs-backdrop-opacity:.52; }
+:is(header, #editor, .modal, #tools, .payment-panel, .report-actions) {
+  .btn { border-radius:11px; font-weight:600; box-shadow:none; transition:background-color .15s, border-color .15s; }
+  .btn-primary { --bs-btn-color:white; --bs-btn-bg:#1658c5; --bs-btn-border-color:#1658c5; --bs-btn-hover-bg:#103f99; --bs-btn-hover-border-color:#103f99; --bs-btn-active-bg:#103f99; --bs-btn-disabled-bg:#5576ac; --bs-btn-disabled-border-color:#5576ac; }
+  .btn-outline-primary { --bs-btn-color:#164da8; --bs-btn-border-color:#acc8f0; --bs-btn-hover-bg:#e9f3ff; --bs-btn-hover-color:#123f90; --bs-btn-hover-border-color:#5593ed; }
+  .btn-secondary {color:#143c7a;}
+  .form-control,.form-select {border-color:#bbceea; border-radius:10px; color:#173e73;background-color:white; min-height:40px;}
+  .form-control:focus,.form-select:focus {border-color:#2874e5; box-shadow:0 0 0 3px #3489ff24;}
+  .form-control:disabled,.form-select:disabled {background-color:#edf3fb;color:#506989;}
+  .alert {border-radius:14px;}
+  .alert-info {background:#eaf5ff; border-color:#cce3ff; color:#114785;}
+  .alert-warning {background:#fff8df;border-color:#ffe69a;color:#69490b;}
+  .card {border:1px solid #d5e4f7; border-radius:16px;box-shadow:none;}
+  .card-header, .accordion-button {background:#edf5ff;color:#154996;font-weight:650;}
+  .accordion-button:focus {box-shadow:inset 0 0 0 2px #4f95ef;}
+  :focus-visible {outline:3px solid #3584e5; outline-offset:2px;}
+}
+#editor {
+  .nav-tabs { gap:.25rem; padding:.15rem .1rem .6rem; }
+  .nav-tabs .nav-item .nav-link { border:0; border-radius:10px; color:#345789; font-size:.92rem; font-weight:600; padding:.6rem .8rem; }
+  .nav-tabs .nav-item .nav-link.active { background:#175ac6; color:white; }
+  .nav-tabs .nav-item .nav-link:hover:not(.active) { background:#ddeaff; }
+  .editor-container {border:1px solid #d4e4f7;border-radius:16px;box-shadow:0 5px 16px #265ba00a;}
+  .editor {color:#1f4579;}
+  .editor label {color:#284e80; font-weight:550;}
+  .editor th { color:#1e5097; font-size:.91rem; }
+}
+#tools [data-testid="show-finalize-wizard-button"] { background:#ffd329; border-color:#f6cb1f; color:#103e89; }
+#tools [data-testid="show-finalize-wizard-button"]:hover { background:#ffdf60; }
+.modal .modal-body h4 {color:#123f89; font-weight:720; letter-spacing:-.02em; margin-bottom:1.2rem;}
+.modal .modal-body .signing {color:#234878;background:#f0f7ff;border-color:#d3e6fc;}
+.modal .modal-body .file-zone {border-radius:14px; border-color:#c6dbf6; padding:1rem;}
+.payment-panel[role="region"] { border-radius:20px!important; color:#1a447f; box-shadow:0 18px 65px #17459030!important; }
+@media(max-width:600px){
+  #editor .form-control, .modal .form-control {font-size:16px;}
+  .modal .modal-body .btn {white-space:normal;overflow-wrap:anywhere;max-width:100%;}
+}

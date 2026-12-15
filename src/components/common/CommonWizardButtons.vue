@@ -47,7 +47,7 @@ onMounted(() => {
       <button
         v-if="!previousButtonHidden"
         :disabled="previousButtonDisabled"
-        class="btn btn-primary"
+        class="btn btn-outline-primary"
         data-testid="wizard-previous-button"
         @click="emit('goToPreviousStep')"
       >
@@ -71,4 +71,8 @@ onMounted(() => {
   </Teleport>
 </template>
 
-<style lang="scss" scoped></style>
+<style scoped>
+button { min-height:44px; padding:.65rem 1rem; font-weight:660; }
+[data-testid="wizard-next-button"]:not(:disabled) { background:#ffd329; border-color:#ffd329; color:#113b80; }
+[data-testid="wizard-next-button"]:hover:not(:disabled) { background:#ffdf62; }
+</style>

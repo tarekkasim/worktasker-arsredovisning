@@ -18,9 +18,9 @@
   padding: 1.25rem 1.75rem;
   border-top: 1px solid #dfe6ef;
   background: #f7f9fc;
-  color: #00102e;
+  color: #184993;
   font-size: .9rem;
   nav { display: flex; flex-wrap: wrap; gap: 1.5rem; }
-  a { color: #00102e; text-decoration: underline; text-underline-offset: .2em; }
+  a { color: #184993; text-decoration: underline; text-underline-offset: .2em; }
 }
 </style>

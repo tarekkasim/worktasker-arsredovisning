@@ -156,10 +156,10 @@ async function exportIXBRL() {
     <div class="site-title">
       <h1>
         <button v-if="getIxbrlForPreview" type="button" class="home-button" @click="$emit('home')">Startsida</button>
-        <span class="worktasker-brand" aria-label="WorkTasker Årsredovisning">
+        <a class="worktasker-brand" href="./#/" aria-label="WorkTasker Årsredovisning – till startsidan" title="Till startsidan">
           <span class="brand-mark" aria-hidden="true">W</span>
           <span class="brand-text"><strong>WorkTasker</strong><small>Årsredovisning</small></span>
-        </span>
+        </a>
         <span v-if="environmentName && environmentName !== 'Beta'" aria-label="Miljö" class="environment">{{
           environmentName
         }}</span>
@@ -283,11 +283,14 @@ header {
     align-items: center;
 
     .worktasker-brand {
+      text-decoration: none;
+      &:hover strong { text-decoration: underline; }
+      &:focus-visible { outline: 3px solid #3476cf; outline-offset: 3px; }
       display: flex;
       align-items: center;
       gap: 0.65rem;
       white-space: nowrap;
-      color: #00102e;
+      color: #164493;
       .brand-mark {
         display: grid;
         place-items: center;
@@ -296,7 +299,7 @@ header {
         height: 3rem;
         border-radius: 0.7rem;
         background: #ffd00a;
-        color: #00102e;
+        color: #164493;
         font-weight: 800;
       }
       .brand-text {
@@ -372,7 +375,7 @@ header {
   }
 }
 
-.home-button { background: white; color: #12355b; font-size: .93rem; border: 1px solid #cad6e4; padding: .55rem; border-radius: .55rem; margin-right: .7rem; }
+.home-button { background: white; color: #184fae; font-size: .93rem; border: 1px solid #cad6e4; padding: .55rem; border-radius: .55rem; margin-right: .7rem; }
 @media (max-width: 900px) {
   header:not(.has-page-title) {
     padding: .3rem;

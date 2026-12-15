@@ -115,6 +115,7 @@ function deleteFile() {
     class="drop-zone"
   >
     <div class="drop-zone-main">
+      <i class="bi bi-cloud-arrow-up upload-symbol" aria-hidden="true"></i>
       {{
         dragAndDropTextOverride ??
         `Dra och släpp din ${allowedFileExtensions.join("/")}-fil här`
@@ -124,14 +125,14 @@ function deleteFile() {
         class="btn btn-outline-primary"
         @click="openFileFromDialog"
       >
-        Eller tryck här för att välja fil
+        Välj fil
       </button>
 
       <template v-if="!hideSelectedFileName">
         <div v-if="file" class="filename">
           Vald fil: {{ file.name }} <i class="bi bi-check-lg"></i>
         </div>
-        <div v-else>&nbsp;</div>
+        <small v-else>{{ allowedFileExtensions.join(" · ") }}</small>
       </template>
     </div>
 
@@ -151,8 +152,12 @@ function deleteFile() {
 .drop-zone {
   display: flex;
 
-  height: 10rem;
-  border: 2px dashed $medium;
+  min-height: 10rem; padding: 1.15rem; background: #f0f7ff; color:#254e88; text-align:center; position:relative;
+  .upload-symbol { font-size: 2rem; color:#1e60c5; line-height:1; }
+  .filename { overflow-wrap:anywhere; color:#087269; }
+  small { color:#496488; }
+  .drop-zone-main { min-width:0; }
+  border: 2px dashed #85ade4;
   border-radius: $border-radius-lg;
 
   &.hover {
@@ -160,7 +165,7 @@ function deleteFile() {
   }
 
   &.hide-selected-file-name {
-    height: 8rem;
+    min-height: 8rem;
     padding-bottom: 0.5rem;
   }
 
@@ -175,6 +180,7 @@ function deleteFile() {
     gap: $spacing-sm;
   }
 
+  .delete-button:empty { display:none; }
   .delete-button {
     display: flex;
     padding: $spacing-sm;

@@ -86,6 +86,10 @@ onBeforeUnmount(() => {
       :show-faststallelseintyg="false"
     />
   </div>
+  <div class="final-progress" aria-hidden="true">
+    <span v-for="(key, i) in ['reminder','gredorValidation','downloadGredor','downloadReport','finish']" :key="key"
+      :class="{ reached: i <= ['reminder','gredorValidation','downloadGredor','downloadReport','finish'].indexOf(currentStep) }"></span>
+  </div>
   <FinalizeReminder
     v-if="currentStep === 'reminder'"
     :arsredovisning="arsredovisning"
@@ -144,6 +148,9 @@ onBeforeUnmount(() => {
 }
 
 .limit-width {
-  width: var(--bs-modal-width, 500px);
+  width:100%;
 }
+.final-progress { display:flex;gap:.4rem; margin-bottom:1rem;flex:none; }
+.final-progress span { height:6px; flex:1; border-radius:8px; background:#dce9fa; }
+.final-progress span.reached { background:#178a82; }
 </style>

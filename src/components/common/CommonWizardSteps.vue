@@ -18,8 +18,8 @@ defineProps<{
     <template v-for="(step, index) in steps" :key="index">
       <div v-if="index > 0" class="connector"></div>
 
-      <div class="step" :class="{ active: index + 1 === currentStepNumber }">
-        <div class="step-number">{{ index + 1 }}</div>
+      <div class="step" :class="{ active: index + 1 === currentStepNumber, done: index + 1 < currentStepNumber }" :aria-current="index + 1 === currentStepNumber ? 'step' : undefined">
+        <div class="step-number"><i v-if="index + 1 < currentStepNumber" class="bi bi-check-lg" aria-label="Klar"></i><span v-else>{{ index + 1 }}</span></div>
         <div class="step-label">{{ step }}</div>
       </div>
     </template>
@@ -49,25 +49,26 @@ defineProps<{
     width: 2rem;
     height: 2rem;
     border-radius: 50%;
-    background-color: var(--bs-primary-bg-subtle);
+    background-color: #e7f1ff;
     color: $medium;
     font-weight: 600;
   }
 
   .step-label {
-    color: $light;
+    color: #506887;
     font-weight: 600;
-    white-space: nowrap;
+    font-size: .9rem; overflow-wrap:anywhere;
   }
 
+  &.done .step-number { color:#087265; background:#d8f6ef; }
   &.active {
     .step-number {
-      background-color: $primary-color;
-      color: white;
+      background-color: #ffd42d;
+      color: #143975;
     }
 
     .step-label {
-      color: $mediumdark;
+      color:#164ca6;
     }
   }
 }
@@ -77,5 +78,11 @@ defineProps<{
   min-width: $spacing-lg;
   height: 2px;
   background-color: $border-color-normal;
+}
+@media(max-width:480px) {
+  .wizard-steps {gap:.5rem;margin-bottom:1.2rem;}
+  .step {gap:.4rem;}
+  .step .step-number {width:1.7rem;height:1.7rem;}
+  .connector {min-width:6px;}
 }
 </style>
