@@ -70,7 +70,7 @@ onMounted(() => {
 
 <template>
   <Teleport to="body">
-    <div ref="modal-div" class="modal fade" :aria-label="title" role="dialog" tabindex="-1">
+    <div ref="modal-div" class="modal" :aria-label="title" role="dialog" tabindex="-1">
       <div class="modal-dialog modal-dialog-centered" role="document">
         <div class="modal-content">
           <div v-if="title || showCloseButton" class="modal-header">
