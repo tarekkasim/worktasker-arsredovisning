@@ -62,7 +62,15 @@ describe("WorkTasker annual report in a subdirectory", () => {
     cy.contains("button", "Nästa", { timeout: 30000 }).should("be.enabled").click();
     cy.contains("button", "Ladda ner .gredorfardig-fil").click();
     cy.wait("@syntheticPayment");
-    cy.get("@exportBlob").should("have.been.called");
+    cy.get("@exportBlob").should("have.been.called").then((spy) => {
+      const file = spy.getCalls().map((call) => call.args[0]).find((blob) => blob.type === "application/json");
+      expect(file, "actual final report JSON blob").to.exist;
+      return file.text().then((json) => {
+        const report = JSON.parse(json);
+        expect(report.dataType).to.eq("arsredovisning_fardig");
+        expect(report.data.foretagsinformation.foretagsnamn).to.be.a("string").and.not.be.empty;
+      });
+    });
     cy.contains("button", "Nästa").should("be.enabled").click();
     cy.contains("button", "Skriv ut eller spara årsredovisningen").click();
     cy.wait("@syntheticPayment");
@@ -70,6 +78,22 @@ describe("WorkTasker annual report in a subdirectory", () => {
     cy.get("@printDocument").should("have.been.calledWithMatch", /@font-face/);
     cy.contains("button", "Nästa").should("be.enabled").click();
     cy.contains("Steg 5/5").should("be.visible");
-    status = "revoked";
+    cy.get("@printDocument").then((spy) => {
+      const html = spy.lastCall.args[0].replace(/<script type="text\/javascript">[\s\S]*?<\/script>\s*$/i, "");
+      cy.writeFile("cypress/downloads/worktasker-synthetic-report.html", html);
+    });
+    cy.contains("button", "Klar").click();
+    cy.then(() => { status = "revoked"; });
+    cy.contains("button", "Betalning och kvitto").click();
+    cy.wait("@syntheticPayment");
+    cy.contains("Betalningen har återkallats.").should("be.visible");
+    cy.get('[aria-label="Stäng"]').filter(":visible").click();
+    cy.contains("button", "Färdigställ inför årsstämma").click();
+    cy.contains("button", "Nästa").click();
+    cy.contains("button", "Nästa", { timeout: 30000 }).should("be.enabled").click();
+    cy.contains("button", "Ladda ner .gredorfardig-fil").click();
+    cy.wait("@syntheticPayment");
+    cy.get("@paymentAlert").should("have.been.called");
+    cy.contains("button", "Nästa").should("be.disabled");
   });
 });
