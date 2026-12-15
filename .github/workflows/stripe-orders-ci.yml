@@ -44,6 +44,7 @@ jobs:
           sha256sum worktasker-order-stage.zip > worktasker-order-stage.sha256
       - name: Synthetic browser regression (no live payments)
         run: |
+          unset CYPRESS_INSTALL_BINARY
           npx cypress install
           mkdir -p "$RUNNER_TEMP/worktasker-http/betalning-preview"
           cp -a dist/. "$RUNNER_TEMP/worktasker-http/betalning-preview/"
