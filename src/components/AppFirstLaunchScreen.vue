@@ -53,7 +53,7 @@ async function importFile() {
     return; // Förhindra flera klick
   }
 
-  const file = await requestOpenFile(".gredorutkast,.gredorfardig");
+  const file = await requestOpenFile(".wtutkast,.wtkopia,.gredorutkast,.gredorfardig");
   const json = await file?.text();
   if (json) {
     try {

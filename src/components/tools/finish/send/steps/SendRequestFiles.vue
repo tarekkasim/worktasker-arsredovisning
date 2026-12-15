@@ -69,7 +69,8 @@ watch(arsredovisningGredorFile, async () => {
 
       <CommonFileInput
         v-model="arsredovisningGredorFile"
-        :allowed-file-extensions="['.gredorfardig']"
+        drag-and-drop-text-override="Dra och släpp din sparade kopia här"
+        :allowed-file-extensions="['.wtkopia', '.gredorfardig']"
         data-testid="send-wizard-gredor-file-input"
       />
 

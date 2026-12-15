@@ -51,7 +51,7 @@ async function showNewArsredovisningModal() {
 
 // Öppna/Spara
 async function importFile() {
-  const file = await requestOpenFile(".gredorutkast,.gredorfardig");
+  const file = await requestOpenFile(".wtutkast,.wtkopia,.gredorutkast,.gredorfardig");
   const json = await file?.text();
   if (json) {
     try {
@@ -80,8 +80,8 @@ function exportFile() {
 
   const filename =
     getConfigValue("VITE_IS_CYPRESS") == "true"
-      ? "Arsredovisning.gredorutkast" // För enklare testning
-      : `Arsredovisning_${formatDateForFilename(new Date())}.gredorutkast`;
+      ? "Utkast_Årsredovisning.wtutkast" // För enklare testning
+      : `Utkast_Årsredovisning_${formatDateForFilename(new Date())}.wtutkast`;
 
   requestSaveFile(JSON.stringify(dataContainer), filename, "application/json");
 }

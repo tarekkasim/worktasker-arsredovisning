@@ -53,7 +53,7 @@ async function exportGredorfardig() {
 
   requestSaveFile(
     JSON.stringify(dataContainer),
-    `Arsredovisning_${formatDateForFilename(new Date())}.gredorfardig`,
+    `Kopia_Årsredovisning_${formatDateForFilename(new Date())}.wtkopia`,
     "application/json",
   );
 
@@ -87,9 +87,9 @@ const reopenUrl = new URL("./", window.location.href);
       <ol class="mt-2 mb-0">
         <li>Gå till <a :href="reopenUrl.href" target="_blank" rel="noopener noreferrer">{{ reopenUrl.host + reopenUrl.pathname }}</a> i webbläsaren.</li>
         <li>Välj <strong>Öppna sparad fil</strong> på startsidan. Om du redan ser en årsredovisning väljer du <strong>Öppna</strong> högst upp, bredvid <strong>Ny årsredovisning</strong>.</li>
-        <li>Gå till <strong>Hämtade filer</strong> eller mappen där du sparade kopian. Välj filen som slutar på <strong>.gredorfardig</strong> och klicka på <strong>Öppna</strong>.</li>
+        <li>Gå till <strong>Hämtade filer</strong> eller mappen där du sparade kopian. Välj filen som börjar med <strong>Kopia_Årsredovisning</strong> och klicka på <strong>Öppna</strong>.</li>
       </ol>
-      <p class="mt-2">Har du valt <strong>Spara utkast</strong>? Öppna filen som slutar på <strong>.gredorutkast</strong> på samma sätt.</p>
+      <p class="mt-2">Har du valt <strong>Spara utkast</strong>? Välj då filen som börjar med <strong>Utkast_Årsredovisning</strong>. Äldre filer går också att öppna.</p>
     </details>
     <CommonWizardButtons
       :next-button-disabled="!hasDownloadedGredorfardig"
