@@ -9,12 +9,12 @@ test ! -e "$HOME/.worktasker-stripe-orders.json"
 test ! -e "$HOME/.worktasker-stripe-orders-test-access-code"
 stage=$(mktemp -d "$HOME/stripe-order-stage-XXXXXXXX")
 mkdir "$stage/api" "$stage/preview" "$stage/admin"
-base=https://raw.githubusercontent.com/tarekkasim/worktasker-arsredovisning/d7eb7a66618a48f2f26fff55eb9bf3350f176c7c/server/stripe-orders
+base=https://raw.githubusercontent.com/tarekkasim/worktasker-arsredovisning/cfc8db3d880cf1645aa4bde55dd6e6f05696b4d7/server/stripe-orders
 curl -fsSL --retry 2 "$base/index.php" -o "$stage/api/index.php"
 curl -fsSL --retry 2 "$base/lib.php" -o "$stage/api/lib.php"
 curl -fsSL --retry 2 "$base/history.php" -o "$stage/admin/history.php"
-echo "c18d425df38e2e18063b1003a758c3307f166662b2c92bde742108448d9cbcb3  $stage/api/index.php" | sha256sum -c -
-echo "60fb090b047c0ec47faa48d8b82bc7a4872e5fb6af6b0acd300e67a91746a75d  $stage/api/lib.php" | sha256sum -c -
+echo "a13ff6184db57da1f9959388e7552615eb4442898543aed883f715c73a5a2009  $stage/api/index.php" | sha256sum -c -
+echo "80ed65a589006f7e94c8b8d065e0e7d19cda35501c3eb7cb491649838d392d72  $stage/api/lib.php" | sha256sum -c -
 echo "3ad6644aadfab0801b4a29851c029ebc9c631543f1df8f4b5141d41bd59a3dd4  $stage/admin/history.php" | sha256sum -c -
 cp "$stage/api/lib.php" "$stage/admin/lib.php"
 php -l "$stage/api/index.php"
@@ -25,16 +25,9 @@ unzip -tq "$stage/preview.zip"
 unzip -q "$stage/preview.zip" -d "$stage/preview"
 test -f "$stage/preview/index.html"
 grep -q 'VITE_WORKTASKER_ORDER_MODE:"test"' "$stage/preview/config.js"
-pass=$(openssl rand -hex 16)
-hash=""
-if command -v htpasswd >/dev/null 2>&1; then
-  hash=$(printf '%s\n' "$pass" | htpasswd -niBC 12 wt 2>/dev/null | sed 's/^wt://') || true
-fi
-case "$hash" in
-  \$2*) ;;
-  *) hash=$(printf '%s\n' "$pass" | openssl passwd -6 -stdin);;
-esac
-test -n "$hash"
+pass=$(openssl rand -hex 32)
+hash=$(printf '%s' "$pass" | sha256sum | cut -d ' ' -f1)
+test "${#hash}" = 64
 printf '%s\n' "$pass" > "$stage/access"
 printf '{"enabled":true,"mode":"test","key":"PASTE_NEW_RESTRICTED_TEST_KEY_HERE","webhook_secret":"PASTE_TEST_WEBHOOK_SECRET_HERE","test_access_hash":"%s","live_review_complete":false}\n' "$hash" > "$stage/config"
 chmod 600 "$stage/config" "$stage/access"
