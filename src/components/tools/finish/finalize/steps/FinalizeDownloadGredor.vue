@@ -57,19 +57,20 @@ async function exportGredorfardig() {
 <template>
   <div>
     <CommonModalSubtitle>
-      Steg {{ currentStepNumber }}/{{ numSteps }}: Ladda ner WorkTasker-filen
+      Steg {{ currentStepNumber }}/{{ numSteps }}: Spara en kopia för senare
     </CommonModalSubtitle>
 
+    <p>Med den här kopian kan du öppna årsredovisningen i WorkTasker igen.
+      Välj <strong>Öppna</strong> i verktyget och leta upp filen på datorn.</p>
     <div class="file-zone">
       <div class="download-zone">
         <button class="btn btn-primary" @click="exportGredorfardig">
-          Ladda ner WorkTasker-filen
+          Spara en kopia på datorn
         </button>
       </div>
 
       <p>
-        Du behöver WorkTasker-filen senare när du laddar upp
-        årsredovisningen separat.
+        När du har sparat kopian väljer du <strong>Nästa</strong> för att spara en PDF eller skriva ut.
       </p>
     </div>
 

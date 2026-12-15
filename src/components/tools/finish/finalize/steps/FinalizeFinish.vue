@@ -22,12 +22,11 @@ const emit = defineEmits<CommonWizardButtonsEmits>();
 <template>
   <div>
     <CommonModalSubtitle>
-      Steg {{ currentStepNumber }}/{{ numSteps }}: Redo för årsstämma!
+      Steg {{ currentStepNumber }}/{{ numSteps }}: Guiden är klar
     </CommonModalSubtitle>
 
-    <p class="mb-0">
-      Granska att årsredovisningen är korrekt och hantera underskrift och årsstämma enligt tillämpliga krav. Digital inlämning ingår inte i denna version; lämna in årsredovisningen separat.
-    </p>
+    <p>Kontrollera att alla uppgifter stämmer innan ni skriver under årsredovisningen och håller årsstämman.</p>
+    <p class="mb-0"><strong>Årsredovisningen är inte inskickad.</strong> Du behöver lämna in den till Bolagsverket separat. Välj <strong>Klar</strong> för att stänga guiden.</p>
 
     <CommonWizardButtons
       :previous-button-hidden="currentStepNumber === 1"

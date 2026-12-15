@@ -41,7 +41,7 @@ describe("WorkTasker annual report in a subdirectory", () => {
     cy.contains("button", "Nästa").click();
     cy.contains("Steg 2/5", { timeout: 30000 }).should("be.visible");
     cy.contains("button", "Nästa", { timeout: 30000 }).should("be.enabled").click();
-    cy.contains("button", "Ladda ner WorkTasker-filen").click();
+    cy.contains("button", "Spara en kopia på datorn").click();
     cy.get("@paymentPrompt").should("have.been.called");
     cy.contains("button", "Nästa").should("be.disabled");
     cy.get('[aria-label="Close"]').filter(":visible").click();
@@ -60,7 +60,7 @@ describe("WorkTasker annual report in a subdirectory", () => {
     cy.contains("button", "Färdigställ inför årsstämma").click();
     cy.contains("button", "Nästa").click();
     cy.contains("button", "Nästa", { timeout: 30000 }).should("be.enabled").click();
-    cy.contains("button", "Ladda ner WorkTasker-filen").click();
+    cy.contains("button", "Spara en kopia på datorn").click();
     cy.wait("@syntheticPayment");
     cy.get("@exportBlob").should("have.been.called").then((spy) => {
       const file = spy.getCalls().map((call) => call.args[0]).find((blob) => blob.type === "application/json");
@@ -72,12 +72,13 @@ describe("WorkTasker annual report in a subdirectory", () => {
       });
     });
     cy.contains("button", "Nästa").should("be.enabled").click();
-    cy.contains("button", "Skriv ut eller spara årsredovisningen").click();
+    cy.contains("button", "Öppna utskriftsfönstret").click();
     cy.wait("@syntheticPayment");
     cy.get("@printDocument").should("have.been.calledWithMatch", /<ix:nonFraction/);
     cy.get("@printDocument").should("have.been.calledWithMatch", /@font-face/);
     cy.contains("button", "Nästa").should("be.enabled").click();
     cy.contains("Steg 5/5").should("be.visible");
+    cy.contains("Årsredovisningen är inte inskickad.").should("be.visible");
     cy.get("@printDocument").then((spy) => {
       const html = spy.lastCall.args[0].replace(/<script type="text\/javascript">[\s\S]*?<\/script>\s*$/i, "");
       cy.writeFile("cypress/downloads/worktasker-synthetic-report.html", html);
@@ -91,7 +92,7 @@ describe("WorkTasker annual report in a subdirectory", () => {
     cy.contains("button", "Färdigställ inför årsstämma").click();
     cy.contains("button", "Nästa").click();
     cy.contains("button", "Nästa", { timeout: 30000 }).should("be.enabled").click();
-    cy.contains("button", "Ladda ner WorkTasker-filen").click();
+    cy.contains("button", "Spara en kopia på datorn").click();
     cy.wait("@syntheticPayment");
     cy.get("@paymentAlert").should("have.been.called");
     cy.contains("button", "Nästa").should("be.disabled");
@@ -165,7 +166,7 @@ describe("New customer SIE import through paid export", () => {
     cy.contains("button", "Nästa").click();
     cy.contains("Steg 2/5", { timeout: 30000 }).should("be.visible");
     cy.contains("button", "Nästa", { timeout: 30000 }).should("be.enabled").click();
-    cy.contains("button", "Ladda ner WorkTasker-filen").click();
+    cy.contains("button", "Spara en kopia på datorn").click();
     cy.get("@paymentPrompt").should("have.been.called");
     cy.contains("button", "Nästa").should("be.disabled");
     cy.get('[aria-label="Close"]').filter(":visible").click();
@@ -184,7 +185,7 @@ describe("New customer SIE import through paid export", () => {
     cy.contains("button", "Färdigställ inför årsstämma").click();
     cy.contains("button", "Nästa").click();
     cy.contains("button", "Nästa", { timeout: 30000 }).should("be.enabled").click();
-    cy.contains("button", "Ladda ner WorkTasker-filen").click();
+    cy.contains("button", "Spara en kopia på datorn").click();
     cy.wait("@syntheticPayment");
     cy.get("@exportBlob").should("have.been.called").then((spy) => {
       const file = spy.getCalls().map((call) => call.args[0]).find((blob) => blob.type === "application/json");
@@ -196,12 +197,13 @@ describe("New customer SIE import through paid export", () => {
       });
     });
     cy.contains("button", "Nästa").should("be.enabled").click();
-    cy.contains("button", "Skriv ut eller spara årsredovisningen").click();
+    cy.contains("button", "Öppna utskriftsfönstret").click();
     cy.wait("@syntheticPayment");
     cy.get("@printDocument").should("have.been.calledWithMatch", /<ix:nonFraction/);
     cy.get("@printDocument").should("have.been.calledWithMatch", /@font-face/);
     cy.contains("button", "Nästa").should("be.enabled").click();
     cy.contains("Steg 5/5").should("be.visible");
+    cy.contains("Årsredovisningen är inte inskickad.").should("be.visible");
     cy.get("@printDocument").then((spy) => {
       const html = spy.lastCall.args[0].replace(/<script type="text\/javascript">[\s\S]*?<\/script>\s*$/i, "");
       const plain = new DOMParser().parseFromString(html, "text/html").body.textContent.replace(/\s/g,"");
@@ -217,7 +219,7 @@ describe("New customer SIE import through paid export", () => {
     cy.contains("button", "Färdigställ inför årsstämma").click();
     cy.contains("button", "Nästa").click();
     cy.contains("button", "Nästa", { timeout: 30000 }).should("be.enabled").click();
-    cy.contains("button", "Ladda ner WorkTasker-filen").click();
+    cy.contains("button", "Spara en kopia på datorn").click();
     cy.wait("@syntheticPayment");
     cy.get("@paymentAlert").should("have.been.called");
     cy.contains("button", "Nästa").should("be.disabled");

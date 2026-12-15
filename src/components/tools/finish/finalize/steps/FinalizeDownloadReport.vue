@@ -42,27 +42,23 @@ async function exportUnsignedPdf() {
 <template>
   <div>
     <CommonModalSubtitle>
-      Steg {{ currentStepNumber }}/{{ numSteps }}: Skriv ut och signera
+      Steg {{ currentStepNumber }}/{{ numSteps }}: Spara som PDF eller skriv ut
     </CommonModalSubtitle>
 
     <div class="file-zone">
       <div class="download-zone">
         <button class="btn btn-primary" @click="exportUnsignedPdf">
-          Skriv ut eller spara årsredovisningen
+          Öppna utskriftsfönstret
         </button>
       </div>
 
-      <p>
-        Efter att du har skrivit ut årsredovisningen är det
-        <strong>mycket viktigt</strong> att du signerar den. WorkTaskers
-        rekommendation är att skriva ut årsredovisningen till en PDF-fil och
-        sedan använda gratistjänsten
-        <a href="https://elektronisksignering.se/" target="_blank"
-          >elektronisksignering.se</a
-        >
-        för att signera den digitalt (men du kan också skriva ut den på papper
-        och signera för hand).
-      </p>
+      <ol>
+        <li>Öppna utskriftsfönstret med knappen ovan.</li>
+        <li>Välj <strong>Spara som PDF</strong> i listan över skrivare och klicka på <strong>Spara</strong>. För en papperskopia väljer du din skrivare och klickar på <strong>Skriv ut</strong>.</li>
+        <li>Kontrollera att du har fått alla sidor och välj sedan <strong>Nästa</strong> här i WorkTasker.</li>
+      </ol>
+      <p>Vill du signera digitalt? Du kan använda en separat tjänst som
+        <a href="https://elektronisksignering.se/" target="_blank" rel="noopener noreferrer">elektronisksignering.se</a>.</p>
     </div>
 
     <CommonWizardButtons
