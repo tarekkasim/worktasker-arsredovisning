@@ -42,6 +42,16 @@ jobs:
           printf '%s\n' 'Header set X-Robots-Tag "noindex, nofollow"' > dist/.htaccess
           (cd dist && zip -qr ../worktasker-order-stage.zip .)
           sha256sum worktasker-order-stage.zip > worktasker-order-stage.sha256
+      - name: Synthetic browser regression (no live payments)
+        run: |
+          npx cypress install
+          mkdir -p "$RUNNER_TEMP/worktasker-http/betalning-preview"
+          cp -a dist/. "$RUNNER_TEMP/worktasker-http/betalning-preview/"
+          python3 -m http.server 4173 --bind 127.0.0.1 --directory "$RUNNER_TEMP/worktasker-http" >"$RUNNER_TEMP/worktasker-http.log" 2>&1 &
+          server_pid=$!
+          trap 'kill "$server_pid" || true' EXIT
+          for i in {1..20}; do curl -fsS http://127.0.0.1:4173/betalning-preview/ -o /dev/null && break; sleep 1; done
+          npx cypress run --browser electron --spec cypress/e2e/worktasker-synthetic.cy.js --config baseUrl=http://127.0.0.1:4173,video=false
       - uses: actions/upload-artifact@v4
         with:
           name: worktasker-order-stage
