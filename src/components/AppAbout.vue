@@ -18,7 +18,6 @@
     </div>
     <div class="col-12 d-flex flex-wrap justify-content-between align-items-center gap-3">
       <RouterLink to="/">Tillbaka till årsredovisningen</RouterLink>
-      <RouterLink to="/licens">Licens och källkod</RouterLink>
     </div>
   </div>
 </template>

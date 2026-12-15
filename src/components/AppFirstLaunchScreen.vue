@@ -122,7 +122,7 @@ function onArsredovisningCreated(value: Arsredovisning) {
           </div>
         </div>
         <p v-if="isRunningOnMobile" class="welcome-mobile">För bästa redigeringsupplevelse rekommenderas en dator.</p>
-        <div class="welcome-footer"><span>Kontrollera alltid uppgifterna innan årsredovisningen skrivs under.</span><nav class="d-flex flex-wrap gap-3" aria-label="Information och villkor"><RouterLink to="/om">Om tjänsten</RouterLink><RouterLink to="/licens">Licens och källkod</RouterLink></nav></div>
+        <div class="welcome-footer"><span>Kontrollera alltid uppgifterna innan årsredovisningen skrivs under.</span><nav class="d-flex flex-wrap gap-3" aria-label="Information och villkor"><RouterLink to="/om">Om tjänsten</RouterLink></nav></div>
       </section>
     </div>
   </transition>

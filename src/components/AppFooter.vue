@@ -3,7 +3,6 @@
     <strong>WorkTasker Årsredovisning</strong>
     <nav aria-label="Information och villkor">
       <RouterLink to="/om">Om tjänsten</RouterLink>
-      <RouterLink to="/licens">Licens och källkod</RouterLink>
     </nav>
   </footer>
 </template>
