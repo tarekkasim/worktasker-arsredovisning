@@ -137,6 +137,8 @@ describe("New customer SIE import through paid export", () => {
       },
     });
     cy.contains("button", "Skapa årsredovisning", { timeout: 30000 }).click();
+    cy.get(".modal.show").should("be.visible");
+    cy.wait(600);
     const sie = "#FLAGGA 0\n#PROGRAM \"WorkTasker QA\" 1\n#FORMAT PC8\n#GEN 20261215\n#SIETYP 1\n#FNAMN \"Syntetisk Testkund AB\"\n#ORGNR 556000-0001\n#RAR 0 20250101 20251231\n#RAR -1 20240101 20241231\n#KONTO 1930 \"Bank\"\n#KONTO 2081 \"Aktiekapital\"\n#KONTO 2099 \"Resultat\"\n#KONTO 3010 \"Sales\"\n#KONTO 5010 \"Rent\"\n#KONTO 8999 \"Resultat\"\n#IB 0 1930 25000\n#IB 0 2081 -25000\n#UB 0 1930 105000\n#UB 0 2081 -25000\n#UB 0 2099 -80000\n#RES 0 3010 -120000\n#RES 0 5010 40000\n#RES 0 8999 80000\n";
     cy.writeFile("cypress/downloads/worktasker-synthetic-report.se", sie);
     cy.get('[data-testid="new-arsredovisning-sie-file-input"]').selectFile({
@@ -146,7 +148,8 @@ describe("New customer SIE import through paid export", () => {
     cy.get("body").then(body => {
       if (body.find("button:contains('OK'):visible").length) cy.contains("button", /^OK$/).click();
     });
-    cy.contains("button", /^Skapa$/).click();
+    cy.contains(".modal.show button", /^Skapa$/).should("be.enabled").click();
+    cy.get(".modal.show").should("not.exist");
     cy.get("#organisationsnummer").should("have.value","556000-0001");
     cy.get("#foretagsnamn").then(el => { if (!el.is(":visible")) cy.contains("button", "Företagsinformation").click(); });
     cy.get("#foretagsnamn").type("Syntetisk Testkund AB");
