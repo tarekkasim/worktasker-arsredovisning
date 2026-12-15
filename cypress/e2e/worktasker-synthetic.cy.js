@@ -101,7 +101,20 @@ describe("WorkTasker annual report in a subdirectory", () => {
     cy.contains("button", "Nästa").should("be.enabled").click();
     cy.contains("Steg 5/5").should("be.visible");
     cy.contains("a", "Signera själv").should("have.attr", "href", "https://elektronisksignering.se/signera-direkt/");
-    cy.contains("a", "Bjud in fler").should("have.attr", "href", "https://min.ebox.nu/v2.htm");
+    cy.contains("a", "Öppna Min eBox").should("have.attr", "href", "https://min.ebox.nu/v2.htm");
+    cy.contains("summary", "Bjud in fler").click();
+    cy.get(".signing input[type=email]").first().type("qa@example.org");
+    cy.get(".signing input[type=url]").type("https://min.ebox.nu.invalid/test");
+    cy.get('.signing a[href^="mailto:"]').should("not.exist");
+    cy.get(".signing input[type=url]").clear().type("https://min.ebox.nu/v2.htm#fake&qa=1");
+    cy.get('.signing a[href^="mailto:"]').should("have.length", 1).then(link => {
+      const url = new URL(link.attr("href"));
+      expect(url.pathname).to.equal("qa@example.org");
+      expect(url.searchParams.get("body")).to.contain("https://min.ebox.nu/v2.htm#fake&qa=1");
+    });
+    cy.contains("button", "Rensa länk och adresser").click();
+    cy.get('.signing a[href^="mailto:"]').should("not.exist");
+    cy.contains("summary", "Bjud in fler").click();
     cy.contains("Årsredovisningen är inte inskickad.").should("be.visible");
     cy.get("@printDocument").then((spy) => {
       const html = spy.lastCall.args[0].replace(/<script type="text\/javascript">[\s\S]*?<\/script>\s*$/i, "");
@@ -258,7 +271,7 @@ describe("New customer SIE import through paid export", () => {
     cy.contains("button", "Nästa").should("be.enabled").click();
     cy.contains("Steg 5/5").should("be.visible");
     cy.contains("a", "Signera själv").should("have.attr", "href", "https://elektronisksignering.se/signera-direkt/");
-    cy.contains("a", "Bjud in fler").should("have.attr", "href", "https://min.ebox.nu/v2.htm");
+    cy.contains("a", "Öppna Min eBox").should("have.attr", "href", "https://min.ebox.nu/v2.htm");
     cy.contains("Årsredovisningen är inte inskickad.").should("be.visible");
     cy.get("@printDocument").then((spy) => {
       const html = spy.lastCall.args[0].replace(/<script type="text\/javascript">[\s\S]*?<\/script>\s*$/i, "");
