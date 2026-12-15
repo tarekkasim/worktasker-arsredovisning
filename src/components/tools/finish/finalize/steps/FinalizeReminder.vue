@@ -4,6 +4,7 @@
  * missa.
  */
 
+import { unchangedTaxResult } from "@/util/reportChecks.ts";
 import CommonWizardButtons, {
   type CommonWizardButtonsEmits,
 } from "@/components/common/CommonWizardButtons.vue";
@@ -139,6 +140,15 @@ const beloppraderWithNonexistingNoter = computed(() => {
     </CommonModalSubtitle>
 
     <div>
+      <aside class="alert alert-warning" aria-label="Skattekontroll">
+        <strong>Kontrollera årets skatt</strong>
+        <p v-if="unchangedTaxResult(arsredovisning)" class="my-1">
+          Resultatet före skatt är positivt och lika stort som årets resultat.
+          Det kan vara korrekt. Kontrollera varför beloppen är lika.
+        </p>
+        <p class="mb-0">Jämför skatten i resultaträkningen med bokslutet och skatteberäkningen.
+          Om något saknas, rätta underlaget innan du fortsätter. WorkTasker beräknar inte bolagsskatten här.</p>
+      </aside>
       <p>
         Innan du går vidare vill vi bara påminna om ett par detaljer som kan
         vara lätta att missa! Glöm inte att kontrollera…

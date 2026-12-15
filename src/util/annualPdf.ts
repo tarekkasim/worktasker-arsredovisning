@@ -25,6 +25,10 @@ function tableContent(table: HTMLTableElement) {
   const hasNote = !!table.querySelector(".not-container");
   const width = count > 4 ? Math.floor(300 / (count - 1)) - 10 : 84;
   const widths = ["*", ...Array.from({ length: count - 1 }, (_, i) => hasNote && !i ? 26 : width)];
+  // Give short financial statements more space without expanding long notes.
+  const shortStatement = /^(Resultaträkning|Balansräkning)/.test(read(rows[0]?.cells[0])) &&
+    rows.length <= 18 && count <= 4 && rows.every(r => read(r).length < 110);
+  const padding = shortStatement ? 8 : 4;
   const body = rows.map(row => {
     const cells = Array.from(row.cells);
     const head = row.parentElement?.tagName === "THEAD";
@@ -41,7 +45,7 @@ function tableContent(table: HTMLTableElement) {
       data.push({
         text: number ? text.replace(/ /g, "\u00a0") : text,
         colSpan: span, alignment: i ? "right" : "left",
-        fontSize: number ? Math.min(10, (hasNote && i === 1 ? 26 : width) / (longest * 0.56)) : head ? 10 : 9.8,
+        fontSize: number ? Math.min(shortStatement ? 11 : 10, (hasNote && i === 1 ? 26 : width) / (longest * 0.56)) : shortStatement ? 11 : head ? 10 : 9.8,
         bold: head || section || total, color: head ? "#ffffff" : ink,
         fillColor: head ? ink : total ? "#E6F3F0" : section ? "#EFF3F7" : null,
       });
@@ -57,7 +61,7 @@ function tableContent(table: HTMLTableElement) {
       dontBreakRows: rows.every(r => read(r).length < 220 && read(r).split("\n").length < 15) && count <= 4 },
     layout: {
       vLineWidth: () => 0, hLineWidth: () => 0.45, hLineColor: () => "#D6DFE7",
-      paddingLeft: () => 4, paddingRight: () => 4, paddingTop: () => 4, paddingBottom: () => 4,
+      paddingLeft: () => 4, paddingRight: () => 4, paddingTop: () => padding, paddingBottom: () => padding,
     },
   }];
 }
@@ -77,14 +81,14 @@ export async function makeAnnualPdf(html: string, report: Arsredovisning) {
   const logo = cover.querySelector("img")?.getAttribute("src");
   if (logo && /^data:image\/(png|jpeg);base64,/i.test(logo)) content.push({image: logo, fit: [154, 52], margin: [0, 0, 0, 12]});
   content.push(
-    {text: "ÅRSREDOVISNING", characterSpacing: 2, color: accent, bold: true, fontSize: 13, margin: [0, 35, 0, 18]},
+    {text: "ÅRSREDOVISNING", characterSpacing: 2, color: accent, bold: true, fontSize: 13, margin: [0, 55, 0, 24]},
     {text: company, fontSize: company.length > 50 ? 22 : 30, bold: true, color: ink},
     {text: "Org.nr " + org, fontSize: 12, color: muted, margin: [0, 6, 0, 26]},
     line(),
     {text: "Räkenskapsår", color: muted, margin: [0, 21, 0, 4]},
     {text: period, bold: true, fontSize: 17, margin: [0, 0, 0, 22]},
     ...Array.from(cover.querySelectorAll("p"), p => ({text: read(p), margin: [0, 0, 0, 7]})),
-    {text: "Innehåll", bold: true, color: accent, fontSize: 14, margin: [0, 31, 0, 10]},
+    {text: "Innehåll", bold: true, color: accent, fontSize: 14, margin: [0, 46, 0, 15]},
     {stack: index},
   );
   let next = true;

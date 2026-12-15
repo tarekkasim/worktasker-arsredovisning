@@ -57,6 +57,19 @@ describe("WorkTasker annual report in a subdirectory", () => {
 
     cy.contains("button", "Betalning och kvitto").click();
     cy.contains("Ingen bekräftad betalning ännu.").should("be.visible");
+    for (const [width, height] of [[320,568],[390,844],[768,1024]]) {
+      cy.viewport(width, height);
+      cy.get(".payment-panel").should(panel => {
+        const el = panel[0];
+        const rect = el.getBoundingClientRect();
+        expect(rect.left).to.be.at.least(0);
+        expect(rect.right).to.be.at.most(width + 1);
+        expect(rect.height).to.be.at.most(height);
+        expect(el.scrollWidth).to.be.at.most(el.clientWidth + 1);
+      });
+      cy.contains("button", "Fortsätt till Stripe").scrollIntoView().should("be.visible");
+    }
+    cy.viewport(1000,660);
     cy.contains("button", "Fortsätt till Stripe").click();
     cy.wait("@syntheticPayment");
     cy.wait("@syntheticPayment");
@@ -91,6 +104,7 @@ describe("WorkTasker annual report in a subdirectory", () => {
     cy.wait("@syntheticPayment");
     cy.get("@printDocument").should("have.been.calledWithMatch", /<ix:nonFraction/);
     cy.get("@printDocument").should("have.been.calledWithMatch", /@font-face/);
+    cy.contains("PDF-filen är inte elektroniskt signerad").should("exist");
     cy.contains("button", "Ladda ner årsredovisning").click();
     cy.contains("Nedladdningen har startat.", {timeout: 30000}).should("be.visible");
     cy.get("@exportBlob").then(spy => {
@@ -200,6 +214,7 @@ describe("New customer SIE import through paid export", () => {
     cy.get("#roll0").type("Styrelseledamot");
     cy.get("#datum0").focus().blur();
     cy.contains("button", "Färdigställ inför årsstämma").click();
+    cy.contains("Kontrollera årets skatt").should("be.visible");
     cy.contains("button", "Nästa").click();
     cy.contains("Ersätt malltexten", {timeout: 30000}).should("be.visible");
     cy.contains("button", "Nästa").should("be.disabled");
@@ -261,6 +276,7 @@ describe("New customer SIE import through paid export", () => {
     cy.wait("@syntheticPayment");
     cy.get("@printDocument").should("have.been.calledWithMatch", /<ix:nonFraction/);
     cy.get("@printDocument").should("have.been.calledWithMatch", /@font-face/);
+    cy.contains("PDF-filen är inte elektroniskt signerad").should("exist");
     cy.contains("button", "Ladda ner årsredovisning").click();
     cy.contains("Nedladdningen har startat.", {timeout: 30000}).should("be.visible");
     cy.get("@exportBlob").then(spy => {

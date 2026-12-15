@@ -116,9 +116,15 @@ onMounted(() => {
   left: 50%;
   transform: translate(-50%, -50%);
   max-height: 85vh;
+  max-height: 85dvh;
+  box-sizing: border-box;
+  overflow-wrap: anywhere;
   overflow-y: auto;
   overscroll-behavior: contain;
   width: min(440px, 92vw);
   z-index: 1050;
+}
+@media (max-width: 480px) {
+  .payment-panel .btn { white-space: normal; max-width: 100%; min-height: 44px; }
 }
 </style>

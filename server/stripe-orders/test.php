@@ -26,6 +26,17 @@ try {
   $bad=$s;$bad['livemode']=true;check(throws(fn()=>wt_order_evaluate($bad,$o,'test')),'opposite Stripe mode rejected');
   $bad=$s;$bad['payment_intent']='pi_sample';check(throws(fn()=>wt_order_evaluate($bad,$o,'test')),'incomplete charge evidence rejected');
   $bad=$s;$bad['payment_status']='unpaid';check(wt_order_evaluate($bad,$o,'test')['status']==='pending','unpaid order blocked');
+  $bad['status']='open';
+  $bad['payment_intent']['status']='requires_payment_method';
+  $bad['payment_intent']['latest_charge']['paid']=false;
+  check(wt_order_evaluate($bad,$o,'test')['status']==='pending','declined card cannot unlock export');
+  $bad['payment_intent']=null;
+  check(wt_order_evaluate($bad,$o,'test')['status']==='pending','abandoned checkout remains unpaid');
+  $bad['status']='expired';
+  check(wt_order_evaluate($bad,$o,'test')['status']==='expired','expired checkout cannot unlock export');
+  $bad=$s;$bad['payment_intent']['latest_charge']['amount_refunded']=24875;
+  $bad['payment_intent']['latest_charge']['refunded']=true;
+  check(wt_order_evaluate($bad,$o,'test')['status']==='revoked','full refund revokes export');
   $p=wt_order_apply($db,$o,$s,'test');check($p['status']==='paid','payment recorded');
   $bad=$s;$bad['payment_intent']['latest_charge']['amount_refunded']=1;
   check(wt_order_apply($db,$p,$bad,'test')['status']==='revoked','refund revokes entitlement');

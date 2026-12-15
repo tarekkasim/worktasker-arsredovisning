@@ -80,7 +80,11 @@ async function exportUnsignedPdf() {
         <button type="button" class="btn btn-outline-secondary" :disabled="busy" @click="exportUnsignedPdf">Skriv ut / PDF</button>
       </div>
       <p class="small text-break" role="status">{{ result }}</p>
-      <p>Öppna PDF-filen och kontrollera alla sidor innan du går vidare. Filen är ännu inte signerad.</p>
+      <aside class="alert alert-info py-2">
+        <strong>PDF-filen är inte elektroniskt signerad.</strong>
+        Kontrollera alla sidor. Namnen i dokumentet är inga digitala underskrifter.
+        Efter signering hämtar du den signerade filen från signeringstjänsten.
+      </aside>
       <details class="small mb-2">
         <summary>Vill du skriva ut på papper?</summary>
         Välj <strong>Skriv ut / PDF</strong> och sedan din skrivare. Avmarkera <strong>Sidhuvud och sidfot</strong> under fler inställningar för att undvika webbadress och utskriftsdatum.

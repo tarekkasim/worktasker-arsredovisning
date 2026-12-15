@@ -48,3 +48,11 @@ export function reportChecks(report: Arsredovisning, html?: string | null): stri
   }
   return issues;
 }
+
+export function unchangedTaxResult(report: Arsredovisning): boolean {
+  const current = (name: string) => amount(report.resultatrakning.find(row =>
+    row.taxonomyItemName === "se-gen-base:" + name) as BaseBeloppradComparable | undefined, 0);
+  const before = current("ResultatForeSkatt");
+  const after = current("AretsResultat");
+  return !!before && before.gt(0) && !!after && before.eq(after);
+}
