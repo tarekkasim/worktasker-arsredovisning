@@ -332,6 +332,16 @@ describe("WorkTasker landing page", () => {
       cy.contains("a", "Starta gratis").click();
       cy.location("pathname").should("eq", "/betalning-preview/verktyg.html");
       cy.contains("button", "Skapa årsredovisning", { timeout: 30000 }).should("be.visible");
+      cy.contains("button","Skapa årsredovisning").click();
+      cy.contains("button","Fyll i själv").click();
+      cy.contains("h5","Organisationsnummer").should("be.visible");
+      cy.get(".modal.show .modal-body").should(el => {
+        expect(el[0].scrollWidth).to.be.at.most(el[0].clientWidth + 1);
+      });
+      cy.contains("button","Tillbaka").click();
+      cy.contains("button","Välj fil").should("be.visible");
+      cy.get(".modal.show .btn-close").click();
+      cy.get(".modal.show").should("not.exist");
       cy.get(".welcome-brand").click();
       cy.location("pathname").should("eq","/betalning-preview/");
     }
