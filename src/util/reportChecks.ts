@@ -21,7 +21,9 @@ export function reportChecks(report: Arsredovisning, html?: string | null): stri
     row.taxonomyItemName === "se-gen-base:" + key) as BaseBeloppradComparable | undefined;
   const assets = total("Tillgangar");
   const equity = total("EgetKapitalSkulder");
-  [report.verksamhetsarNuvarande, ...report.verksamhetsarTidigare].forEach((year, i) => {
+  // Older years in the multi-year overview need not have balance-sheet columns.
+  const comparisons = Math.max(1, assets?.beloppTidigareAr?.length ?? 0, equity?.beloppTidigareAr?.length ?? 0);
+  [report.verksamhetsarNuvarande, ...report.verksamhetsarTidigare.slice(0, comparisons)].forEach((year, i) => {
     const date = year.slutdatum || (i ? "jämförelseåret" : "aktuellt år");
     const a = amount(assets, i);
     const b = amount(equity, i);
