@@ -33,3 +33,36 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run build
+
+      - name: Prepare isolated staging build
+        run: |
+          cp LICENSE LICENSE-ADDITIONAL NOTICE README-WORKTASKER.md dist/
+          printf '%s\n' 'window.config = { VITE_ENV_NAME:"Betaltest", VITE_TEST_MODE:"false", VITE_GREDOR_BACKEND_BASEURL:"/offline-api", VITE_WORKTASKER_PAID_EXPORT:"true", VITE_WORKTASKER_ORDER_MODE:"test" };' > dist/config.js
+          printf '%s\n' 'User-agent: *' 'Disallow: /' > dist/robots.txt
+          printf '%s\n' 'Header set X-Robots-Tag "noindex, nofollow"' > dist/.htaccess
+          (cd dist && zip -qr ../worktasker-order-stage.zip .)
+          sha256sum worktasker-order-stage.zip > worktasker-order-stage.sha256
+      - uses: actions/upload-artifact@v4
+        with:
+          name: worktasker-order-stage
+          path: |
+            worktasker-order-stage.zip
+            worktasker-order-stage.sha256
+          if-no-files-found: error
+  package:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/feature/stripe-orders'
+    needs: verify
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: worktasker-order-stage
+      - name: Publish staging-only installation assets
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          sha256sum -c worktasker-order-stage.sha256
+          tag="worktasker-paytest-${GITHUB_SHA:0:12}"
+          gh release create "$tag" worktasker-order-stage.zip worktasker-order-stage.sha256 --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --prerelease --title "WorkTasker – isolerat betaltest" --notes "Testläge. Inte godkänd för riktiga betalningar. Rapportdata stannar i webbläsaren."

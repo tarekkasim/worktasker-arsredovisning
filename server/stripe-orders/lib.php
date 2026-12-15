@@ -120,8 +120,8 @@ function wt_order_checkout(PDO $db,array $o,string $key,string $mode): array {
           'line_items'=>[['quantity'=>1,'price_data'=>['currency'=>WT_ORDER_CURRENCY,'unit_amount'=>WT_ORDER_AMOUNT,'product_data'=>['name'=>'WorkTasker Årsredovisning'.($mode==='test'?' – TEST':'')]]]],
           'client_reference_id'=>$o['id'],'metadata'=>['order_id'=>$o['id'],'report_hash'=>$o['report_hash']],
           'payment_intent_data'=>['metadata'=>['order_id'=>$o['id']]],
-          'success_url'=>WT_ORDER_ORIGIN.'/?worktasker_payment=success#/',
-          'cancel_url'=>WT_ORDER_ORIGIN.'/?worktasker_payment=cancel#/',
+          'success_url'=>WT_ORDER_ORIGIN.($mode==='test'?'/betalning-preview/':'/').'?worktasker_payment=success#/',
+          'cancel_url'=>WT_ORDER_ORIGIN.($mode==='test'?'/betalning-preview/':'/').'?worktasker_payment=cancel#/',
           'locale'=>'sv'
         ],'wt-order-'.$o['id']);
         if (!wt_order_matches($s,$o,$mode)) throw new RuntimeException('Invalid checkout');
