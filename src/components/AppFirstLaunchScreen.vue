@@ -111,7 +111,7 @@ function onArsredovisningCreated(value: Arsredovisning) {
             </button>
             <button class="action-card" data-testid="first-launch-screen-open-arsredovisning-button" @click="importFile">
               <i class="bi bi-folder2-open" aria-hidden="true"></i>
-              <span><strong>Öppna sparad fil</strong><small>Fortsätt där du slutade</small></span>
+              <span><strong>Öppna sparad fil</strong><small>Välj ett utkast eller en sparad kopia på datorn</small></span>
               <i class="bi bi-arrow-right" aria-hidden="true"></i>
             </button>
             <button class="action-card" data-testid="first-launch-screen-example-arsredovisning-button" @click="showExampleArsredovisning">

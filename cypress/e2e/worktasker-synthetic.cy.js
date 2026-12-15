@@ -41,6 +41,10 @@ describe("WorkTasker annual report in a subdirectory", () => {
     cy.contains("button", "Nästa").click();
     cy.contains("Steg 2/5", { timeout: 30000 }).should("be.visible");
     cy.contains("button", "Nästa", { timeout: 30000 }).should("be.enabled").click();
+    cy.contains("summary", "Hur öppnar jag kopian igen?").click();
+    cy.get("details[open] a").should("have.attr", "href", Cypress.config("baseUrl") + "/betalning-preview/");
+    cy.contains("details", "Hämtade filer").should("contain", "Öppna sparad fil").and("contain", ".gredorfardig").and("contain", ".gredorutkast");
+    cy.contains("summary", "Hur öppnar jag kopian igen?").click();
     cy.contains("button", "Spara kopia").click();
     cy.get("@paymentPrompt").should("have.been.called");
     cy.contains("Kopian sparades inte.").should("be.visible");

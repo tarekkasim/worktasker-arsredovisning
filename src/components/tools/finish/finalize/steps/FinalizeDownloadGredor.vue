@@ -59,6 +59,7 @@ async function exportGredorfardig() {
 
   hasDownloadedGredorfardig.value = true;
 }
+const reopenUrl = new URL("./", window.location.href);
 </script>
 
 <template>
@@ -67,9 +68,9 @@ async function exportGredorfardig() {
       Steg {{ currentStepNumber }}/{{ numSteps }}: Spara en kopia för senare
     </CommonModalSubtitle>
 
-    <p>Med den här kopian kan du öppna årsredovisningen i WorkTasker igen.
-      Välj <strong>Öppna</strong> i verktyget och leta upp filen på datorn.</p>
-    <p v-if="paidExport && !hasDownloadedGredorfardig">Kopia och PDF ingår i samma köp (248,75 kr inkl. moms). Välj <strong>Spara kopia</strong> för att kontrollera betalningen.</p>
+    <p>Välj <strong>Spara kopia</strong> för att spara årsredovisningen på din dator.
+      Kopian är till för att fortsätta arbeta med uppgifterna. I nästa steg kan du spara en PDF för att läsa eller skriva ut.</p>
+    <p v-if="paidExport && !hasDownloadedGredorfardig">Kopia och PDF ingår i samma köp (248,75 kr inkl. moms).</p>
     <p v-if="exportStopped && !hasDownloadedGredorfardig" role="status" class="alert alert-warning">Kopian sparades inte. Välj Spara kopia för att försöka igen. Har du redan betalat? Stäng guiden och välj Betalning och kvitto → Kontrollera status.</p>
     <div class="file-zone">
       <div class="download-zone">
@@ -78,11 +79,18 @@ async function exportGredorfardig() {
         </button>
       </div>
 
-      <p>
-        När du har sparat kopian väljer du <strong>Nästa</strong> för att spara en PDF eller skriva ut.
-      </p>
+      <p>När filen har laddats ner väljer du <strong>Nästa</strong> för att gå till PDF och utskrift.</p>
     </div>
 
+    <details class="my-3">
+      <summary><strong>Hur öppnar jag kopian igen?</strong></summary>
+      <ol class="mt-2 mb-0">
+        <li>Gå till <a :href="reopenUrl.href" target="_blank" rel="noopener noreferrer">{{ reopenUrl.host + reopenUrl.pathname }}</a> i webbläsaren.</li>
+        <li>Välj <strong>Öppna sparad fil</strong> på startsidan. Om du redan ser en årsredovisning väljer du <strong>Öppna</strong> högst upp, bredvid <strong>Ny årsredovisning</strong>.</li>
+        <li>Gå till <strong>Hämtade filer</strong> eller mappen där du sparade kopian. Välj filen som slutar på <strong>.gredorfardig</strong> och klicka på <strong>Öppna</strong>.</li>
+      </ol>
+      <p class="mt-2">Har du valt <strong>Spara utkast</strong>? Öppna filen som slutar på <strong>.gredorutkast</strong> på samma sätt.</p>
+    </details>
     <CommonWizardButtons
       :next-button-disabled="!hasDownloadedGredorfardig"
       :previous-button-hidden="currentStepNumber === 1"

@@ -174,7 +174,7 @@ async function exportIXBRL() {
           </button>
           <button
             id="saveArsredovisningBtn"
-            title="Öppna utkastet igen i WorkTasker. Välj Färdigställ för PDF."
+            title="Spara på datorn. Välj Öppna här högst upp för att fortsätta senare."
             class="btn btn-primary"
             @click="exportFile"
           >
