@@ -48,12 +48,12 @@ async function exportUnsignedPdf() {
     <div class="file-zone">
       <div class="download-zone">
         <button class="btn btn-primary" @click="exportUnsignedPdf">
-          Öppna utskriftsfönstret
+          Skriv ut / PDF
         </button>
       </div>
 
       <ol>
-        <li>Öppna utskriftsfönstret med knappen ovan.</li>
+        <li>Klicka på knappen ovan för att öppna utskriftsfönstret.</li>
         <li>Välj <strong>Spara som PDF</strong> i listan över skrivare och klicka på <strong>Spara</strong>. För en papperskopia väljer du din skrivare och klickar på <strong>Skriv ut</strong>.</li>
         <li>Kontrollera att du har fått alla sidor och välj sedan <strong>Nästa</strong> här i WorkTasker.</li>
       </ol>

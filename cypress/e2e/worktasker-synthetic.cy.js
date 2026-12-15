@@ -41,7 +41,7 @@ describe("WorkTasker annual report in a subdirectory", () => {
     cy.contains("button", "Nästa").click();
     cy.contains("Steg 2/5", { timeout: 30000 }).should("be.visible");
     cy.contains("button", "Nästa", { timeout: 30000 }).should("be.enabled").click();
-    cy.contains("button", "Spara en kopia på datorn").click();
+    cy.contains("button", "Spara kopia").click();
     cy.get("@paymentPrompt").should("have.been.called");
     cy.contains("button", "Nästa").should("be.disabled");
     cy.get('[aria-label="Close"]').filter(":visible").click();
@@ -60,7 +60,7 @@ describe("WorkTasker annual report in a subdirectory", () => {
     cy.contains("button", "Färdigställ inför årsstämma").click();
     cy.contains("button", "Nästa").click();
     cy.contains("button", "Nästa", { timeout: 30000 }).should("be.enabled").click();
-    cy.contains("button", "Spara en kopia på datorn").click();
+    cy.contains("button", "Spara kopia").click();
     cy.wait("@syntheticPayment");
     cy.get("@exportBlob").should("have.been.called").then((spy) => {
       const file = spy.getCalls().map((call) => call.args[0]).find((blob) => blob.type === "application/json");
@@ -72,7 +72,7 @@ describe("WorkTasker annual report in a subdirectory", () => {
       });
     });
     cy.contains("button", "Nästa").should("be.enabled").click();
-    cy.contains("button", "Öppna utskriftsfönstret").click();
+    cy.contains("button", "Skriv ut / PDF").click();
     cy.wait("@syntheticPayment");
     cy.get("@printDocument").should("have.been.calledWithMatch", /<ix:nonFraction/);
     cy.get("@printDocument").should("have.been.calledWithMatch", /@font-face/);
@@ -92,7 +92,7 @@ describe("WorkTasker annual report in a subdirectory", () => {
     cy.contains("button", "Färdigställ inför årsstämma").click();
     cy.contains("button", "Nästa").click();
     cy.contains("button", "Nästa", { timeout: 30000 }).should("be.enabled").click();
-    cy.contains("button", "Spara en kopia på datorn").click();
+    cy.contains("button", "Spara kopia").click();
     cy.wait("@syntheticPayment");
     cy.get("@paymentAlert").should("have.been.called");
     cy.contains("button", "Nästa").should("be.disabled");
@@ -166,7 +166,7 @@ describe("New customer SIE import through paid export", () => {
     cy.contains("button", "Nästa").click();
     cy.contains("Steg 2/5", { timeout: 30000 }).should("be.visible");
     cy.contains("button", "Nästa", { timeout: 30000 }).should("be.enabled").click();
-    cy.contains("button", "Spara en kopia på datorn").click();
+    cy.contains("button", "Spara kopia").click();
     cy.get("@paymentPrompt").should("have.been.called");
     cy.contains("button", "Nästa").should("be.disabled");
     cy.get('[aria-label="Close"]').filter(":visible").click();
@@ -185,7 +185,7 @@ describe("New customer SIE import through paid export", () => {
     cy.contains("button", "Färdigställ inför årsstämma").click();
     cy.contains("button", "Nästa").click();
     cy.contains("button", "Nästa", { timeout: 30000 }).should("be.enabled").click();
-    cy.contains("button", "Spara en kopia på datorn").click();
+    cy.contains("button", "Spara kopia").click();
     cy.wait("@syntheticPayment");
     cy.get("@exportBlob").should("have.been.called").then((spy) => {
       const file = spy.getCalls().map((call) => call.args[0]).find((blob) => blob.type === "application/json");
@@ -197,7 +197,7 @@ describe("New customer SIE import through paid export", () => {
       });
     });
     cy.contains("button", "Nästa").should("be.enabled").click();
-    cy.contains("button", "Öppna utskriftsfönstret").click();
+    cy.contains("button", "Skriv ut / PDF").click();
     cy.wait("@syntheticPayment");
     cy.get("@printDocument").should("have.been.calledWithMatch", /<ix:nonFraction/);
     cy.get("@printDocument").should("have.been.calledWithMatch", /@font-face/);
@@ -219,7 +219,7 @@ describe("New customer SIE import through paid export", () => {
     cy.contains("button", "Färdigställ inför årsstämma").click();
     cy.contains("button", "Nästa").click();
     cy.contains("button", "Nästa", { timeout: 30000 }).should("be.enabled").click();
-    cy.contains("button", "Spara en kopia på datorn").click();
+    cy.contains("button", "Spara kopia").click();
     cy.wait("@syntheticPayment");
     cy.get("@paymentAlert").should("have.been.called");
     cy.contains("button", "Nästa").should("be.disabled");

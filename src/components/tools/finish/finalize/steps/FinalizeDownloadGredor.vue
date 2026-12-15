@@ -65,7 +65,7 @@ async function exportGredorfardig() {
     <div class="file-zone">
       <div class="download-zone">
         <button class="btn btn-primary" @click="exportGredorfardig">
-          Spara en kopia på datorn
+          Spara kopia
         </button>
       </div>
 
