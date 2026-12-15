@@ -31,21 +31,32 @@ function randomHex(): string {
   ).join("");
 }
 
-async function paymentIdentity(report: Arsredovisning): Promise<string> {
+async function subjectStorageKey(report: Arsredovisning): Promise<string> {
   const org = report.foretagsinformation.organisationsnummer.replace(/\D/g, "");
   const { startdatum, slutdatum } = report.verksamhetsarNuvarande;
-  if (!report.id || org.length !== 10 || !startdatum || !slutdatum) {
+  if (org.length !== 10 || !startdatum || !slutdatum) {
     throw new Error("Fyll i organisationsnummer och räkenskapsår först.");
   }
-  // Random report ID makes the fingerprint difficult to enumerate. No company
-  // name, organisation number, amounts or report contents leave the browser.
+  // This digest is a browser-local lookup key only, never sent to the server.
   const bytes = await crypto.subtle.digest(
     "SHA-256",
-    new TextEncoder().encode(JSON.stringify([report.id, org, startdatum, slutdatum])),
+    new TextEncoder().encode(JSON.stringify([org, startdatum, slutdatum])),
   );
-  return Array.from(new Uint8Array(bytes), (x) =>
+  const subject = Array.from(new Uint8Array(bytes), (x) =>
     x.toString(16).padStart(2, "0"),
   ).join("");
+  return "WorkTaskerOrderSubjectV1:" + workTaskerPaymentMode() + ":" + subject;
+}
+
+async function paymentIdentity(report: Arsredovisning): Promise<string> {
+  const key = await subjectStorageKey(report);
+  const existing = localStorage.getItem(key);
+  if (existing && isHex(existing, 64)) return existing;
+  // A random pseudonym per company/year. No org number, dates, amounts or
+  // report contents leave the browser. Corrections/new drafts in that year reuse it.
+  const random = randomHex();
+  localStorage.setItem(key, random);
+  return random;
 }
 
 function readOrder(hash: string): PaymentRecord {
@@ -183,6 +194,7 @@ export async function makeWorkTaskerPaymentReference(report: Arsredovisning): Pr
   return JSON.stringify({
     version: 1,
     mode: workTaskerPaymentMode(),
+    subject_key: await subjectStorageKey(report),
     report_hash: hash,
     order_id: local.orderId,
     token: local.token,
@@ -193,22 +205,23 @@ export async function restoreWorkTaskerPaymentReference(
   report: Arsredovisning,
   json: string,
 ): Promise<void> {
-  const hash = await paymentIdentity(report);
+  const subjectKey = await subjectStorageKey(report);
   const ref = JSON.parse(json) as {
     version: number;
     mode: string;
+    subject_key: string;
     report_hash: string;
     order_id: string;
     token: string;
   };
   if (ref.version !== 1 || ref.mode !== workTaskerPaymentMode() ||
-      ref.report_hash !== hash || !isHex(ref.order_id, 32) || !isHex(ref.token, 64)) {
+      ref.subject_key !== subjectKey || !isHex(ref.report_hash, 64) || !isHex(ref.order_id, 32) || !isHex(ref.token, 64)) {
     throw new Error("Betalningsreferensen gäller inte denna rapport eller miljö.");
   }
   const result = await api({
     action: "status",
     token: ref.token,
-    report_hash: hash,
+    report_hash: ref.report_hash,
     order_id: ref.order_id,
   });
   if (!validStatus(result) || result.order_id !== ref.order_id ||
@@ -220,5 +233,6 @@ export async function restoreWorkTaskerPaymentReference(
   if (existing.status === "paid" && existing.order_id !== ref.order_id) {
     throw new Error("Den här rapporten har redan en verifierad betalning.");
   }
-  writeOrder(hash, { token: ref.token, orderId: ref.order_id });
+  writeOrder(ref.report_hash, { token: ref.token, orderId: ref.order_id });
+  localStorage.setItem(subjectKey, ref.report_hash);
 }
