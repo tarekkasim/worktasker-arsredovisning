@@ -1,3 +1,4 @@
+import { reportChecks } from "@/util/reportChecks.ts";
 import type { Arsredovisning } from "@/model/arsredovisning/Arsredovisning.ts";
 import { getConfigValue } from "@/util/configUtils.ts";
 
@@ -183,6 +184,8 @@ export async function getWorkTaskerPayment(
 }
 
 export async function startWorkTaskerPayment(report: Arsredovisning): Promise<void> {
+  const issues = reportChecks(report);
+  if (issues.length) throw new Error(issues.join(" "));
   const hash = await paymentIdentity(report);
   let local = readOrder(hash);
   if (local.orderId) {
@@ -220,12 +223,17 @@ export async function startWorkTaskerPayment(report: Arsredovisning): Promise<vo
 export async function ensureWorkTaskerExport(
   report: Arsredovisning,
 ): Promise<boolean> {
+  const issues = reportChecks(report);
+  if (issues.length) {
+    window.alert(issues.join("\n"));
+    return false;
+  }
   if (!isPaidExportEnabled()) return true;
   try {
     const status = await getWorkTaskerPayment(report);
     if (status.status === "paid" && status.mode === workTaskerPaymentMode()) return true;
     if (status.status === "paid" || status.status === "revoked") {
-      window.alert("Betalningen gäller inte en aktiv produktionsorder. Kontakta WorkTasker.");
+      window.alert(status.status === "revoked" ? "Betalningen har återkallats. Kontakta WorkTasker." : "Betalningen tillhör en annan miljö.");
       return false;
     }
     if (workTaskerPaymentMode() === "test" ? await paymentDialog("Öppna Stripes testkassa för 248,75 kr inklusive moms. Inga riktiga pengar dras.", "Öppna testkassan") : window.confirm("Färdigställ årsredovisningen för 199 kr exkl. moms (248,75 kr inkl. moms). Vill du öppna Stripes säkra betalkassa?")) {

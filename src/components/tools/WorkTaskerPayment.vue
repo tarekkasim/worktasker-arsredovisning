@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { onMounted, ref } from "vue";
+import { reportChecks } from "@/util/reportChecks.ts";
+import { computed, onMounted, ref } from "vue";
 import { requestSaveFile, requestOpenFile } from "@/util/fileUtils.ts";
 import type { Arsredovisning } from "@/model/arsredovisning/Arsredovisning.ts";
 import { getWorkTaskerPayment, isPaidExportEnabled, startWorkTaskerPayment, makeWorkTaskerPaymentReference, restoreWorkTaskerPaymentReference } from "@/util/worktaskerPayment.ts";
@@ -9,6 +10,8 @@ const open = ref(false);
 const busy = ref(false);
 const message = ref("");
 const order = ref<Awaited<ReturnType<typeof getWorkTaskerPayment>> | null>(null);
+const canceled = ref(new URLSearchParams(location.search).get("worktasker_payment") === "cancel");
+const blockers = computed(() => reportChecks(props.arsredovisning));
 const enabled = isPaidExportEnabled();
 
 async function refresh() {
@@ -30,6 +33,7 @@ async function checkout() {
   busy.value = true;
   message.value = "";
   try {
+    canceled.value = false;
     await startWorkTaskerPayment(props.arsredovisning);
     await refresh();
   } catch (error) {
@@ -89,11 +93,13 @@ onMounted(() => {
           <a v-if="order.receipt_url" :href="order.receipt_url" target="_blank" rel="noopener noreferrer">Visa kvitto hos Stripe</a>
         </template>
         <p v-else-if="order?.status === 'revoked'" class="text-danger">Betalningen har återkallats. Kontakta WorkTasker.</p>
-        <p v-else-if="order?.status === 'pending'">Betalningen väntar på bekräftelse.</p>
+        <p v-else-if="canceled && order?.status === 'pending'" role="status">Du avbröt köpet. Ingen betalning har bekräftats. Du kan fortsätta i samma kassa eller stänga rutan och arbeta vidare.</p>
+        <p v-else-if="order?.status === 'pending'">Ingen betalning har bekräftats. Har du redan betalat? Välj Kontrollera status innan du försöker igen.</p>
         <p v-else>Ingen bekräftad betalning ännu.</p>
         <p v-if="order?.order_id" class="small text-break">Ordernummer: {{ order.order_id }}</p>
       </div>
-      <button v-if="!busy && order && !['paid','revoked'].includes(order.status)" class="btn btn-primary w-100" type="button" @click="checkout">Fortsätt till Stripe · 248,75 kr</button>
+      <p v-if="!busy && order && !['paid','revoked'].includes(order.status) && blockers.length" role="alert" class="text-danger">{{ blockers.join(" ") }} Stäng rutan och rätta uppgifterna före betalning.</p>
+      <button v-if="!busy && order && !['paid','revoked'].includes(order.status) && !blockers.length" class="btn btn-primary w-100" type="button" @click="checkout">Fortsätt till Stripe · 248,75 kr</button>
       <button class="btn btn-link mt-1" :disabled="busy" type="button" @click="refresh">Kontrollera status</button>
       <button v-if="order?.order_id" class="btn btn-link" :disabled="busy" type="button" @click="saveReference">Spara privat betalningsreferens</button>
       <button class="btn btn-link" :disabled="busy" type="button" @click="restoreReference">Återställ betalningsreferens</button>

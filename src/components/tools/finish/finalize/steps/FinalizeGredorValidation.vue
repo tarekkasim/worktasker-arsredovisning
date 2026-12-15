@@ -10,6 +10,7 @@ import CommonWizardButtons, {
 import type { CommonStepProps } from "@/components/tools/finish/common/steps/CommonStepProps.ts";
 import CommonModalSubtitle from "@/components/common/CommonModalSubtitle.vue";
 import type { Arsredovisning } from "@/model/arsredovisning/Arsredovisning.ts";
+import { reportChecks } from "@/util/reportChecks.ts";
 import { computed, watch } from "vue";
 import { type TaxonomyItem } from "@/model/taxonomy/TaxonomyItem.ts";
 import { XMLParser } from "fast-xml-parser";
@@ -41,6 +42,7 @@ const todoList = defineModel<TodoList | undefined>("todoList", {
 });
 
 // Kolla att nödvändiga fält är ifyllda
+const blockers = computed(() => reportChecks(props.arsredovisning, props.ixbrl));
 const orgnrIsFilledAndValid = computed(() => {
   return (
     props.arsredovisning.foretagsinformation.organisationsnummer &&
@@ -454,14 +456,18 @@ watch(
       </div>
     </template>
 
-    <div v-else>
+    <div v-else-if="!blockers.length">
       <p>De automatiska kontrollerna av uppgifter och belopp är klara.</p>
     </div>
 
-    <p v-if="ixbrl?.includes('[...]')" class="alert alert-warning" role="alert">Det finns text kvar att fylla i. Leta efter [...] i förhandsgranskningen och ersätt med företagets uppgifter.</p>
+    <div v-if="ixbrl && blockers.length" class="alert alert-danger" role="alert">
+      <strong>Rätta detta innan du går vidare</strong>
+      <ul><li v-for="issue in blockers" :key="issue">{{ issue }}</li></ul>
+      <p class="mb-0 mt-2">Stäng guiden för att rätta uppgifterna. Du kan fortfarande välja Spara utkast.</p>
+    </div>
     <p v-if="ixbrl">Kontrollera även listan <strong>Att åtgärda</strong>. Manuella uppgifter kontrolleras inte automatiskt.</p>
     <CommonWizardButtons
-      :next-button-disabled="!ixbrl || !requiredFieldsAreFilled"
+      :next-button-disabled="!ixbrl || !requiredFieldsAreFilled || blockers.length > 0"
       :previous-button-hidden="currentStepNumber === 1"
       @go-to-previous-step="emit('goToPreviousStep')"
       @go-to-next-step="emit('goToNextStep')"

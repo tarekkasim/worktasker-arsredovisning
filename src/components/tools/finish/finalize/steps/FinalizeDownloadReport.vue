@@ -38,7 +38,10 @@ async function download() {
   busy.value = true;
   result.value = "";
   try {
-    if (!(await ensureWorkTaskerExport(props.arsredovisning))) return;
+    if (!(await ensureWorkTaskerExport(props.arsredovisning))) {
+      result.value = "PDF-filen laddades inte ner. Kontrollera status under Betalning och kvitto.";
+      return;
+    }
     const filename = await downloadAnnualPdf(props.ixbrl, props.arsredovisning);
     hasDownloadedPdf.value = true;
     result.value = "Nedladdningen har startat. Du hittar normalt filen " + filename + " i Hämtade filer.";
@@ -54,7 +57,11 @@ async function exportUnsignedPdf() {
     return;
   }
 
-  if (!(await ensureWorkTaskerExport(props.arsredovisning))) return;
+  if (!(await ensureWorkTaskerExport(props.arsredovisning))) {
+    result.value = "Utskriften startade inte. Kontrollera status under Betalning och kvitto.";
+    return;
+  }
+  result.value = "";
   if (printDocument(props.ixbrl)) hasDownloadedPdf.value = true;
 }
 </script>

@@ -37,7 +37,7 @@ const hasDownloadedGredorfardig = defineModel<boolean>(
 
 const emit = defineEmits<CommonWizardButtonsEmits>();
 
-const exportStopped = ref(false);
+const exportStopped = ref("");
 const paidExport = isPaidExportEnabled();
 const protect = ref(false);
 const busy = ref(false);
@@ -87,9 +87,9 @@ async function save(pdf: boolean) {
   }
 }
 async function exportGredorfardig(pdf: boolean) {
-  exportStopped.value = false;
+  exportStopped.value = "";
   if (!(await ensureWorkTaskerExport(props.arsredovisning))) {
-    exportStopped.value = true;
+    exportStopped.value = pdf ? "PDF-exporten startade inte." : "Kopian sparades inte.";
     return;
   }
   if (pdf) {
@@ -121,7 +121,7 @@ const reopenUrl = new URL("./", window.location.href);
 
     <p v-if="verified" class="text-success fw-bold">Betalningen är verifierad. PDF och kopia ingår.</p>
     <p v-else-if="paidExport">PDF och redigerbar kopia ingår i samma köp för 248,75 kr inkl. moms.</p>
-    <p v-if="exportStopped && !hasDownloadedGredorfardig" role="status" class="alert alert-warning">Kopian sparades inte. Välj ett alternativ för att försöka igen. Har du betalat? Kontrollera status under Betalning och kvitto.</p>
+    <p v-if="exportStopped" role="status" class="alert alert-warning">{{ exportStopped }} Välj ett alternativ för att försöka igen. Har du betalat? Kontrollera status under Betalning och kvitto.</p>
     <div v-if="reviewTax" class="alert alert-warning small" role="status">
       <strong>Kontrollera årets skatt.</strong> Resultatet är positivt och oförändrat efter skatt. Kontrollera mot skatteberäkningen och bokföringen innan du skriver under. Om skatten ska vara noll behöver du inte ändra beloppen.
     </div>
