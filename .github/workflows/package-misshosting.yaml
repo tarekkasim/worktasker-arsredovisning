@@ -1,0 +1,30 @@
+name: Package verified WorkTasker beta for MissHosting
+on:
+  push:
+    branches: [master]
+    paths: ['.github/workflows/package-misshosting.yaml']
+  workflow_dispatch:
+permissions:
+  actions: read
+  contents: write
+jobs:
+  package:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download verified build
+        uses: actions/download-artifact@v4
+        with:
+          name: worktasker-static-website
+          run-id: 49528928274
+          github-token: ${{ github.token }}
+          path: dist
+      - name: Package static files
+        run: |
+          test -f dist/index.html
+          (cd dist && zip -qr ../worktasker-static-website.zip .)
+          sha256sum worktasker-static-website.zip | tee worktasker-static-website.sha256
+      - name: Publish open-source beta package
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create worktasker-beta-20261215 worktasker-static-website.zip worktasker-static-website.sha256 --repo "$GITHUB_REPOSITORY" --target 9f0b66839f5a6ddd43c431107d6ece66801fd966 --prerelease --title "WorkTasker Årsredovisning – Beta" --notes "Verifierad webbläsarversion utan BankID eller direkt myndighetsinlämning. Fri källkod enligt AGPLv3. Installera endast de statiska filerna i en separat dokumentrot."
