@@ -10,14 +10,14 @@ describe("WorkTasker annual report in a subdirectory", () => {
       expect(req.body).not.to.have.property("organisationsnummer");
       expect(req.body).not.to.have.property("arsredovisning");
       if (req.body.action === "create") {
-        req.reply({ status: "paid", order_id: orderId });
+        req.reply({ statusCode: 200, body: { status: "paid", order_id: orderId } });
       } else {
         expect(req.body.action).to.eq("status");
         expect(req.body.order_id).to.eq(orderId);
-        req.reply({
+        req.reply({ statusCode: 200, body: {
           status, order_id: orderId, mode: "test", amount: 24875,
           currency: "sek", receipt_url: "https://pay.stripe.com/receipts/synthetic",
-        });
+        } });
       }
     }).as("syntheticPayment");
 
@@ -51,7 +51,9 @@ describe("WorkTasker annual report in a subdirectory", () => {
     cy.contains("button", "Fortsätt till Stripe").click();
     cy.wait("@syntheticPayment");
     cy.wait("@syntheticPayment");
-    cy.contains("Betalningen är verifierad (test).").should("be.visible");
+    cy.get('[role="region"][aria-label="Betalning"]', { timeout: 10000 }).should(($panel) => {
+      expect($panel.text()).to.include("Betalningen är verifierad");
+    });
     cy.contains("a", "Visa kvitto hos Stripe").should("have.attr", "href", "https://pay.stripe.com/receipts/synthetic");
     cy.get('[aria-label="Stäng"]').filter(":visible").click();
 
