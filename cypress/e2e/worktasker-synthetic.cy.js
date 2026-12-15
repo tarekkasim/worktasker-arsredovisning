@@ -97,3 +97,123 @@ describe("WorkTasker annual report in a subdirectory", () => {
     cy.contains("button", "Nästa").should("be.disabled");
   });
 });
+
+// Synthetic browser regression; no network requests to Stripe or Bolagsverket.
+describe("New customer SIE import through paid export", () => {
+  it("generates iXBRL and gates export on a simulated verified order", () => {
+    const orderId = "a".repeat(32);
+    let status = "paid";
+    cy.intercept("POST", "/betalning/", (req) => {
+      expect(req.body.mode).to.eq("test");
+      expect(req.body.report_hash).to.match(/^[a-f0-9]{64}$/);
+      expect(req.body.token).to.match(/^[a-f0-9]{64}$/);
+      expect(req.body).not.to.have.property("organisationsnummer");
+      expect(req.body).not.to.have.property("arsredovisning");
+      if (req.body.action === "create") {
+        req.reply({ statusCode: 200, body: { status: "paid", order_id: orderId } });
+      } else {
+        expect(req.body.action).to.eq("status");
+        expect(req.body.order_id).to.eq(orderId);
+        req.reply({ statusCode: 200, body: {
+          status, order_id: orderId, mode: "test", amount: 24875,
+          currency: "sek", receipt_url: "https://pay.stripe.com/receipts/synthetic",
+        } });
+      }
+    }).as("syntheticPayment");
+
+    cy.visit("/betalning-preview/", {
+      onBeforeLoad(win) {
+        win.sessionStorage.setItem("WorkTaskerOrderTestAccess", "synthetic-only");
+        cy.stub(win, "confirm").returns(false).as("paymentPrompt");
+        cy.stub(win, "alert").as("paymentAlert");
+        cy.stub(win, "open").returns({
+          document: {
+            open: () => {},
+            write: cy.stub().as("printDocument"),
+            close: () => {},
+          },
+        });
+        cy.spy(win.URL, "createObjectURL").as("exportBlob");
+      },
+    });
+    cy.contains("button", "Skapa årsredovisning", { timeout: 30000 }).click();
+    const sie = "#FLAGGA 0\n#PROGRAM \"WorkTasker QA\" 1\n#FORMAT PC8\n#GEN 20261215\n#SIETYP 1\n#FNAMN \"Syntetisk Testkund AB\"\n#ORGNR 556000-0001\n#RAR 0 20250101 20251231\n#RAR -1 20240101 20241231\n#KONTO 1930 \"Bank\"\n#KONTO 2081 \"Aktiekapital\"\n#KONTO 2099 \"Resultat\"\n#KONTO 3010 \"Sales\"\n#KONTO 5010 \"Rent\"\n#KONTO 8999 \"Resultat\"\n#IB 0 1930 25000\n#IB 0 2081 -25000\n#UB 0 1930 105000\n#UB 0 2081 -25000\n#UB 0 2099 -80000\n#RES 0 3010 -120000\n#RES 0 5010 40000\n#RES 0 8999 80000\n";
+    cy.writeFile("cypress/downloads/worktasker-synthetic-report.se", sie);
+    cy.get('[data-testid="new-arsredovisning-sie-file-input"]').selectFile({
+      contents: Cypress.Buffer.from(sie), fileName: "syntetisk.se", mimeType: "text/plain"
+    }, { action: "drag-drop" });
+    cy.contains("h5", "Organisationsnummer", {timeout: 20000}).should("exist");
+    cy.get("body").then(body => {
+      if (body.find("button:contains('OK'):visible").length) cy.contains("button", /^OK$/).click();
+    });
+    cy.contains("button", /^Skapa$/).click();
+    cy.get("#organisationsnummer").should("have.value","556000-0001");
+    cy.get("#foretagsnamn").type("Syntetisk Testkund AB");
+    cy.contains("a", "Underskrifter").click();
+    cy.get("#undertecknandeOrt").type("Uppsala");
+    cy.get("#tilltalsnamn0").type("Test");
+    cy.get("#efternamn0").type("Exempel");
+    cy.get("#roll0").type("Styrelseledamot");
+    cy.get("#datum0").focus().blur();
+    cy.contains("button", "Färdigställ inför årsstämma").click();
+    cy.contains("button", "Nästa").click();
+    cy.contains("Steg 2/5", { timeout: 30000 }).should("be.visible");
+    cy.contains("button", "Nästa", { timeout: 30000 }).should("be.enabled").click();
+    cy.contains("button", "Ladda ner .gredorfardig-fil").click();
+    cy.get("@paymentPrompt").should("have.been.called");
+    cy.contains("button", "Nästa").should("be.disabled");
+    cy.get('[aria-label="Close"]').filter(":visible").click();
+
+    cy.contains("button", "Betalning och kvitto").click();
+    cy.contains("Ingen bekräftad betalning ännu.").should("be.visible");
+    cy.contains("button", "Fortsätt till Stripe").click();
+    cy.wait("@syntheticPayment");
+    cy.wait("@syntheticPayment");
+    cy.get('[role="region"][aria-label="Betalning"]', { timeout: 10000 }).should(($panel) => {
+      expect($panel.text()).to.include("Betalningen är verifierad");
+    });
+    cy.contains("a", "Visa kvitto hos Stripe").should("have.attr", "href", "https://pay.stripe.com/receipts/synthetic");
+    cy.get('[aria-label="Stäng"]').filter(":visible").click();
+
+    cy.contains("button", "Färdigställ inför årsstämma").click();
+    cy.contains("button", "Nästa").click();
+    cy.contains("button", "Nästa", { timeout: 30000 }).should("be.enabled").click();
+    cy.contains("button", "Ladda ner .gredorfardig-fil").click();
+    cy.wait("@syntheticPayment");
+    cy.get("@exportBlob").should("have.been.called").then((spy) => {
+      const file = spy.getCalls().map((call) => call.args[0]).find((blob) => blob.type === "application/json");
+      expect(file, "actual final report JSON blob").to.exist;
+      return file.text().then((json) => {
+        const report = JSON.parse(json);
+        expect(report.dataType).to.eq("arsredovisning_fardig");
+        expect(report.data.foretagsinformation.foretagsnamn).to.be.a("string").and.not.be.empty;
+      });
+    });
+    cy.contains("button", "Nästa").should("be.enabled").click();
+    cy.contains("button", "Skriv ut eller spara årsredovisningen").click();
+    cy.wait("@syntheticPayment");
+    cy.get("@printDocument").should("have.been.calledWithMatch", /<ix:nonFraction/);
+    cy.get("@printDocument").should("have.been.calledWithMatch", /@font-face/);
+    cy.contains("button", "Nästa").should("be.enabled").click();
+    cy.contains("Steg 5/5").should("be.visible");
+    cy.get("@printDocument").then((spy) => {
+      const html = spy.lastCall.args[0].replace(/<script type="text\/javascript">[\s\S]*?<\/script>\s*$/i, "");
+      const plain = new DOMParser().parseFromString(html, "text/html").body.textContent.replace(/\s/g,"");
+      for (const value of ["SyntetiskTestkundAB","120000","105000","80000","40000"]) expect(plain.includes(value),value).to.eq(true);
+      cy.writeFile("cypress/downloads/worktasker-synthetic-report.html", html);
+    });
+    cy.contains("button", "Klar").click();
+    cy.then(() => { status = "revoked"; });
+    cy.contains("button", "Betalning och kvitto").click();
+    cy.wait("@syntheticPayment");
+    cy.contains("Betalningen har återkallats.").should("be.visible");
+    cy.get('[aria-label="Stäng"]').filter(":visible").click();
+    cy.contains("button", "Färdigställ inför årsstämma").click();
+    cy.contains("button", "Nästa").click();
+    cy.contains("button", "Nästa", { timeout: 30000 }).should("be.enabled").click();
+    cy.contains("button", "Ladda ner .gredorfardig-fil").click();
+    cy.wait("@syntheticPayment");
+    cy.get("@paymentAlert").should("have.been.called");
+    cy.contains("button", "Nästa").should("be.disabled");
+  });
+});
