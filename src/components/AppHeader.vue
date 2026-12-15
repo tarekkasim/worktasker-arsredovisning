@@ -24,6 +24,7 @@ import { askPassword, reportFilename, serializeReport } from "@/util/reportFile.
 import { downloadAnnualPdf } from "@/util/annualPdf.ts";
 import { ensureWorkTaskerExport } from "@/util/worktaskerPayment.ts";
 
+defineEmits<{ home: [] }>();
 const props = defineProps<{
   /** Valfri sidrubrik. */
   pageTitle?: string;
@@ -154,6 +155,7 @@ async function exportIXBRL() {
   >
     <div class="site-title">
       <h1>
+        <button v-if="getIxbrlForPreview" type="button" class="home-button" @click="$emit('home')">Startsida</button>
         <span class="worktasker-brand" aria-label="WorkTasker Årsredovisning">
           <span class="brand-mark" aria-hidden="true">W</span>
           <span class="brand-text"><strong>WorkTasker</strong><small>Årsredovisning</small></span>
@@ -367,6 +369,23 @@ header {
       width: fit-content;
       margin-left: auto;
     }
+  }
+}
+
+.home-button { background: white; color: #12355b; font-size: .93rem; border: 1px solid #cad6e4; padding: .55rem; border-radius: .55rem; margin-right: .7rem; }
+@media (max-width: 900px) {
+  header:not(.has-page-title) {
+    padding: .3rem;
+    .site-title { flex-direction: column; min-width: 0; width: 100%; }
+    h1 { justify-content: space-between; flex-wrap: wrap; }
+    h1 .environment { font-size: .8rem; left: 0; top: 0; }
+    h1 .environment:after { display: none; }
+    h1 .worktasker-brand .brand-mark { width: 2rem; height: 2rem; font-size: 1rem; }
+    h1 .worktasker-brand .brand-text { font-size: .95rem; }
+    .menu { margin: .4rem 0 0; padding: 0; border: none; flex-wrap: wrap; gap: .25rem !important; }
+    #openAndSaveArsredovisningBtns { display: contents; }
+    .menu .btn { padding: .3rem .44rem; font-size: .84rem; min-height: 44px; }
+    .menu > button, .menu > div > button { flex: 1; }
   }
 }
 </style>

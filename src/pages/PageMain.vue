@@ -59,10 +59,19 @@ const { getIXBRL } = useGetIXBRL(arsredovisning, renderMain);
 useHorizontalDrag(mainRef, handleRef, editorRef, rendererRef, 700, 320);
 
 // Startruta
-const showFirstLaunchScreen = useGredorStorage(
+const firstVisit = useGredorStorage(
   "AppShowFirstLaunchScreen",
   true,
 );
+
+// Keep navigation local to this tab. Stripe returns go straight to the order.
+const paymentReturn = new URLSearchParams(location.search).get("worktasker_payment");
+const showFirstLaunchScreen = ref(!["success", "cancel"].includes(paymentReturn ?? ""));
+const mobilePreview = ref(false);
+watch(showFirstLaunchScreen, visible => {
+  if (!visible) firstVisit.value = false;
+  mobilePreview.value = false;
+});
 
 // Tooltip för rundtur - visas automatiskt när sidan laddas första gången, så
 // fort "Välkommen till Gredor"-rutan är borta
@@ -125,6 +134,7 @@ function endTour() {
     <template #header>
       <AppHeader
         v-model:arsredovisning="arsredovisning"
+        @home="showFirstLaunchScreen = true"
         :get-ixbrl-for-preview="getIXBRL"
       >
         <template #extra-content>
@@ -149,6 +159,7 @@ function endTour() {
 
     <div
       ref="main"
+      :class="{ 'mobile-preview': mobilePreview }"
       aria-label="Huvudinnehåll"
       class="d-flex overflow-hidden justify-content-between flex-grow-1"
     >
@@ -170,7 +181,10 @@ function endTour() {
       </div>
     </div>
 
-    <div class="d-flex justify-content-between">
+    <div class="d-flex justify-content-between report-actions">
+      <button type="button" class="btn btn-outline-primary switch-view" @click="mobilePreview = !mobilePreview">
+        {{ mobilePreview ? "Redigera" : "Visa rapport" }}
+      </button>
       <div
         aria-label="Hjälpinformation"
         class="help-hint d-flex align-items-center"
@@ -198,7 +212,7 @@ function endTour() {
       </div>
     </div>
 
-    <AppFirstLaunchScreen v-model:arsredovisning="arsredovisning" />
+    <AppFirstLaunchScreen v-model:visible="showFirstLaunchScreen" :can-resume="!firstVisit" v-model:arsredovisning="arsredovisning" />
 
     <VueOnboardingTour
       ref="tour"
@@ -277,5 +291,22 @@ function endTour() {
   left: 0;
   width: 100vw;
   height: 100vh;
+}
+
+.switch-view { display: none; }
+@media (max-width: 900px) {
+  #tour-btn, .handle, .help-hint { display: none !important; }
+  .switch-view { display: block; }
+  #editor, #renderer { width: 100% !important; min-width: 0 !important; max-width: 100% !important; }
+  #renderer { display: none; overflow: auto; }
+  .mobile-preview #renderer { display: block; }
+  .mobile-preview #editor { display: none; }
+  #editor :deep(.nav-tabs) { flex-wrap: nowrap; overflow-x: auto; flex-shrink: 0; white-space: nowrap; }
+  #editor :deep(.editor-container) { min-height: 0; }
+  .report-actions { flex-wrap: wrap; gap: .35rem; }
+  #tools { display: contents !important; }
+  #tools .horizontal-separator { display: none; }
+  #tools :deep(.d-inline-flex) { flex: 1 1 100%; }
+  #tools :deep(.btn), .switch-view { font-size: .86rem; padding: .35rem .55rem; min-height: 44px; }
 }
 </style>

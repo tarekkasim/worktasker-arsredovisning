@@ -188,6 +188,10 @@ describe("New customer SIE import through paid export", () => {
         cy.spy(win.URL, "createObjectURL").as("exportBlob");
       },
     });
+    cy.viewport(390, 844);
+    cy.get(".welcome-shell", { timeout: 30000 }).should("be.visible").should(el => {
+      expect(el[0].scrollWidth).to.be.at.most(el[0].clientWidth + 1);
+    });
     cy.contains("button", "Skapa årsredovisning", { timeout: 30000 }).click();
     cy.get(".modal.show").should("be.visible");
     cy.wait(600);
@@ -202,6 +206,11 @@ describe("New customer SIE import through paid export", () => {
     });
     cy.contains(".modal.show button", /^Skapa$/).should("be.enabled").click();
     cy.get(".modal.show").should("not.exist");
+    cy.contains("button", "Visa rapport").click();
+    cy.get("#renderer").should("be.visible");
+    cy.contains("button", "Redigera").click();
+    cy.contains("button", "Startsida").click();
+    cy.contains("button", "Fortsätt med min årsredovisning").click();
     cy.get("#organisationsnummer").should("have.value","556000-0001");
     cy.get("#foretagsnamn").then(el => { if (!el.is(":visible")) cy.contains("button", "Företagsinformation").click(); });
     cy.get("#foretagsnamn").type("Syntetisk Testkund AB");

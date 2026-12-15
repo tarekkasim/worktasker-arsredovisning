@@ -1,12 +1,6 @@
 <script lang="ts" setup>
 import { unlockReport } from "@/util/reportFile.ts";
-/**
- * Välkomstskärm som visas första gången användaren öppnar applikationen.
- * Visar valmöjligheter för att skapa ny, öppna befintlig eller visa exempel
- * på årsredovisning. Skärmen visas endast vid första användning.
- */
 
-import { useGredorStorage } from "@/components/common/composables/useGredorStorage.ts";
 import { parseGredorFile, requestOpenFile } from "@/util/fileUtils.ts";
 import {
   type Arsredovisning,
@@ -25,10 +19,11 @@ const arsredovisning = defineModel<Arsredovisning>("arsredovisning", {
   required: true,
 });
 
-const showFirstLaunchScreen = useGredorStorage(
-  "AppShowFirstLaunchScreen",
-  true,
-);
+const props = defineProps<{ canResume: boolean }>();
+const showFirstLaunchScreen = defineModel<boolean>("visible", { required: true });
+function mayReplace() {
+  return !props.canResume || window.confirm("Den nya rapporten ersätter ditt lokala utkast. Har du sparat en kopia? Välj Avbryt om du vill fortsätta med utkastet.");
+}
 
 const { showMessageModal } = useModalStore();
 
@@ -40,7 +35,7 @@ const isRunningOnMobile = isMobile();
 
 // Hantering av knappar
 async function showNewArsredovisningModal() {
-  if (!showFirstLaunchScreen.value) {
+  if (!showFirstLaunchScreen.value || !mayReplace()) {
     return; // Förhindra flera klick
   }
 
@@ -50,7 +45,7 @@ async function showNewArsredovisningModal() {
 }
 
 async function importFile() {
-  if (!showFirstLaunchScreen.value) {
+  if (!showFirstLaunchScreen.value || !mayReplace()) {
     return; // Förhindra flera klick
   }
 
@@ -75,7 +70,7 @@ async function importFile() {
 }
 
 function showExampleArsredovisning() {
-  if (!showFirstLaunchScreen.value) {
+  if (!showFirstLaunchScreen.value || !mayReplace()) {
     return; // Förhindra flera klick
   }
 
@@ -105,17 +100,21 @@ function onArsredovisningCreated(value: Arsredovisning) {
           <div class="welcome-intro">
             <h2>Din årsredovisning, steg för steg.</h2>
             <p>Skapa en K2-årsredovisning för ditt aktiebolag utan revisor. Importera bokföringen, fyll i uppgifter och se rapporten direkt.</p>
-            <p class="welcome-note">Prova gratis just nu. Planerat pris är 199 kr exkl. moms per bolag och räkenskapsår. Digital inlämning och BankID ingår inte.</p>
+            <p class="welcome-note">Prova gratis just nu. Planerat pris är 199 kr exkl. moms per bolag och räkenskapsår. BankID-signering sker i en separat tjänst. Du lämnar själv in årsredovisningen.</p>
           </div>
           <div class="welcome-actions">
-            <button class="action-card primary-action" data-testid="first-launch-screen-new-arsredovisning-button" @click="showNewArsredovisningModal">
+            <button v-if="canResume" class="action-card primary-action" type="button" @click="showFirstLaunchScreen = false">
+              <i class="bi bi-arrow-return-right" aria-hidden="true"></i>
+              <span><strong>Fortsätt med min årsredovisning</strong><small>Öppna utkastet som finns i den här webbläsaren</small></span>
+            </button>
+            <button class="action-card" :class="{ 'primary-action': !canResume }" data-testid="first-launch-screen-new-arsredovisning-button" @click="showNewArsredovisningModal">
               <i class="bi bi-file-earmark-plus" aria-hidden="true"></i>
               <span><strong>Skapa årsredovisning</strong><small>Starta från grunden eller importera SIE</small></span>
               <i class="bi bi-arrow-right" aria-hidden="true"></i>
             </button>
             <button class="action-card" data-testid="first-launch-screen-open-arsredovisning-button" @click="importFile">
               <i class="bi bi-folder2-open" aria-hidden="true"></i>
-              <span><strong>Öppna sparad fil</strong><small>Välj ett utkast eller en sparad kopia på datorn</small></span>
+              <span><strong>Öppna sparad fil</strong><small>Välj ett utkast eller en sparad kopia på din enhet</small></span>
               <i class="bi bi-arrow-right" aria-hidden="true"></i>
             </button>
             <button class="action-card" data-testid="first-launch-screen-example-arsredovisning-button" @click="showExampleArsredovisning">
@@ -179,7 +178,11 @@ function onArsredovisningCreated(value: Arsredovisning) {
   .welcome-mobile { padding: 0 1.4rem; }
 }
 @media (max-width: 720px) {
-  .first-launch-container { padding: 0.5rem; place-items: start center; }
+  .first-launch-container { padding: 0.5rem; place-items: start center; grid-template-columns: minmax(0, 1fr); }
+  .welcome-shell { min-width: 0; overflow-wrap: anywhere; }
+  .welcome-shell .action-card { padding: .8rem; gap: .55rem; }
+  .welcome-shell .action-card span { min-width: 0; }
+  .welcome-shell h2 { font-size: clamp(1.6rem, 7vw, 2rem); }
   .welcome-shell .welcome-content { grid-template-columns: 1fr; padding: 1.4rem; gap: 1rem; }
 }
 // Transitions
