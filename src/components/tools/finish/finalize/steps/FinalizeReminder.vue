@@ -136,7 +136,7 @@ const beloppraderWithNonexistingNoter = computed(() => {
 <template>
   <div>
     <CommonModalSubtitle>
-      Steg {{ currentStepNumber }}/{{ numSteps }}: Glöm inte…
+      Steg {{ currentStepNumber }}/{{ numSteps }}: Granska årsredovisningen
     </CommonModalSubtitle>
 
     <div>
@@ -150,13 +150,12 @@ const beloppraderWithNonexistingNoter = computed(() => {
           Om något saknas, rätta underlaget innan du fortsätter. WorkTasker beräknar inte bolagsskatten här.</p>
       </aside>
       <p>
-        Innan du går vidare vill vi bara påminna om ett par detaljer som kan
-        vara lätta att missa! Glöm inte att kontrollera…
+        Kontrollera även följande uppgifter innan du går vidare.
       </p>
 
       <ul>
         <li>
-          …att alla noter är korrekt kopplade, om de ska ha någon koppling
+          Att alla noter är korrekt kopplade, om de ska ha någon koppling
           <ul data-testid="finalize-reminder-noter-connections-list">
             <li
               v-for="resultForNot in noterConnections"
@@ -180,7 +179,7 @@ const beloppraderWithNonexistingNoter = computed(() => {
           </ul>
         </li>
         <li>
-          …att fastställandedatum för årsredovisningen och underskriftsdatumen
+          Att fastställandedatum för årsredovisningen och underskriftsdatumen
           stämmer. Du har fyllt i:
           <ul data-testid="finalize-reminder-redovisningsinformation-list">
             <li>

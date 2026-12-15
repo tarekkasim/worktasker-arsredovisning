@@ -301,7 +301,7 @@ function endTour() {
 }
 
 .switch-view { display: none; }
-@media (max-width: 900px) {
+@media (max-width: 1239px) {
   #tour-btn, .handle, .help-hint { display: none !important; }
   .switch-view { display: block; }
   #editor, #renderer { width: 100% !important; min-width: 0 !important; max-width: 100% !important; }
@@ -313,7 +313,10 @@ function endTour() {
   .report-actions { flex-wrap: wrap; gap: .35rem; }
   #tools { display: contents !important; }
   #tools .horizontal-separator { display: none; }
-  #tools :deep(.d-inline-flex) { flex: 1 1 100%; }
+  #tools :deep(.d-inline-flex) { flex: 1 1 100%; min-width:0; }
+  .report-actions {justify-content:flex-end!important;}
+  #tools :deep(.btn) {white-space:normal;}
+  @media(min-width:740px) { #tools :deep(.d-inline-flex) {flex:0 1 auto;} }
   #tools :deep(.btn), .switch-view { font-size: .86rem; padding: .35rem .55rem; min-height: 44px; }
 }
 </style>

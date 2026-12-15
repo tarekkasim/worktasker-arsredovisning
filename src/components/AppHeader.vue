@@ -376,7 +376,7 @@ header {
 }
 
 .home-button { background: white; color: #184fae; font-size: .93rem; border: 1px solid #cad6e4; padding: .55rem; border-radius: .55rem; margin-right: .7rem; }
-@media (max-width: 900px) {
+@media (max-width: 1239px) {
   header:not(.has-page-title) {
     padding: .3rem;
     .site-title { flex-direction: column; min-width: 0; width: 100%; }

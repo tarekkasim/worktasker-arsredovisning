@@ -253,3 +253,15 @@ body .modal-backdrop { background:#143e84; --bs-backdrop-opacity:.52; }
   #editor .form-control, .modal .form-control {font-size:16px;}
   .modal .modal-body .btn {white-space:normal;overflow-wrap:anywhere;max-width:100%;}
 }
+
+:is(#editor, .modal-body) :is(input[type="text"], input[type="date"], input[type="number"], select, textarea):not(.form-control):not(.form-select) {
+  border:1px solid #b5cbe6; background:white; color:#1e4277; border-radius:9px; padding:.45rem .6rem; max-width:100%;
+  &:focus { outline:2px solid #5188d8; }
+  &:disabled { background:#edf4fc; }
+}
+.modal .modal-content { background:white; }
+@media(max-width:1239px){
+  #app main {max-width:100%; min-width:0;}
+  #app main .content {min-width:0;}
+  .worktasker-footer {overflow-wrap:anywhere;}
+}

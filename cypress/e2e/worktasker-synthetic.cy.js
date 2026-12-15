@@ -208,6 +208,14 @@ describe("New customer SIE import through paid export", () => {
     cy.contains(".modal.show button", /^Skapa$/).should("be.enabled").click();
     cy.get(".modal.show").should("not.exist");
     cy.get("a.worktasker-brand").should("have.attr","href","./#/");
+    for (const width of [390, 1055, 1280]) {
+      cy.viewport(width,844);
+      cy.document().should(doc => expect(doc.documentElement.scrollWidth).to.be.at.most(width + 1));
+      cy.get('[data-testid="show-finalize-wizard-button"]').should(el => {
+        expect(el[0].getBoundingClientRect().right).to.be.at.most(width + 1);
+      });
+    }
+    cy.viewport(390,844);
     cy.contains("button", "Visa rapport").click();
     cy.get("#renderer").should("be.visible");
     cy.contains("button", "Redigera").click();

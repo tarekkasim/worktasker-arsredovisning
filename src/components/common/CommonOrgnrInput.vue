@@ -67,7 +67,7 @@ watch(
 </script>
 
 <template>
-  <input v-bind="$attrs" v-model.trim="orgnr" maxlength="11" type="text" />
+  <input class="form-control" aria-label="Organisationsnummer" inputmode="numeric" v-bind="$attrs" v-model.trim="orgnr" maxlength="11" type="text" />
 
   <!-- Valideringsmeddelanden -->
   <strong v-if="orgnrValidationStatus === 'invalid_luhn'" class="d-block mt-2">
