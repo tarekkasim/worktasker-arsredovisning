@@ -17,6 +17,7 @@ import type { DataContainer } from "@/model/DataContainer.ts";
 import { requestSaveFile } from "@/util/fileUtils.ts";
 import CommonModalSubtitle from "@/components/common/CommonModalSubtitle.vue";
 import { formatDateForFilename } from "@/util/formatUtils.ts";
+import { ensureWorkTaskerExport } from "@/util/worktaskerPayment.ts";
 
 const props = defineProps<
   CommonStepProps & {
@@ -35,7 +36,8 @@ const hasDownloadedGredorfardig = defineModel<boolean>(
 
 const emit = defineEmits<CommonWizardButtonsEmits>();
 
-function exportGredorfardig() {
+async function exportGredorfardig() {
+  if (!(await ensureWorkTaskerExport(props.arsredovisning))) return;
   const dataContainer: DataContainer<Arsredovisning> = {
     dataType: "arsredovisning_fardig",
     version: 1,

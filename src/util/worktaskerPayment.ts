@@ -1,0 +1,224 @@
+import type { Arsredovisning } from "@/model/arsredovisning/Arsredovisning.ts";
+import { getConfigValue } from "@/util/configUtils.ts";
+
+type OrderStatus = "pending" | "paid" | "expired" | "revoked";
+type PaymentRecord = { token: string; orderId?: string };
+type PaymentStatus = {
+  status: OrderStatus | "notStarted";
+  order_id?: string;
+  amount?: number;
+  currency?: string;
+  mode?: "test" | "live";
+  receipt_url?: string | null;
+};
+
+const API = "/betalning/";
+
+export function workTaskerPaymentMode(): "test" | "live" {
+  return getConfigValue("VITE_WORKTASKER_ORDER_MODE") === "test" ? "test" : "live";
+}
+const STORAGE_PREFIX = "WorkTaskerOrderV1:";
+const isHex = (value: string, length: number) =>
+  value.length === length && /^[a-f0-9]+$/.test(value);
+
+export function isPaidExportEnabled(): boolean {
+  return getConfigValue("VITE_WORKTASKER_PAID_EXPORT") === "true";
+}
+
+function randomHex(): string {
+  return Array.from(crypto.getRandomValues(new Uint8Array(32)), (x) =>
+    x.toString(16).padStart(2, "0"),
+  ).join("");
+}
+
+async function paymentIdentity(report: Arsredovisning): Promise<string> {
+  const org = report.foretagsinformation.organisationsnummer.replace(/\D/g, "");
+  const { startdatum, slutdatum } = report.verksamhetsarNuvarande;
+  if (!report.id || org.length !== 10 || !startdatum || !slutdatum) {
+    throw new Error("Fyll i organisationsnummer och räkenskapsår först.");
+  }
+  // Random report ID makes the fingerprint difficult to enumerate. No company
+  // name, organisation number, amounts or report contents leave the browser.
+  const bytes = await crypto.subtle.digest(
+    "SHA-256",
+    new TextEncoder().encode(JSON.stringify([report.id, org, startdatum, slutdatum])),
+  );
+  return Array.from(new Uint8Array(bytes), (x) =>
+    x.toString(16).padStart(2, "0"),
+  ).join("");
+}
+
+function readOrder(hash: string): PaymentRecord {
+  const key = STORAGE_PREFIX + workTaskerPaymentMode() + ":" + hash;
+  const raw = localStorage.getItem(key);
+  if (raw) {
+    const value = JSON.parse(raw) as PaymentRecord;
+    if (!isHex(value.token, 64) || (value.orderId && !isHex(value.orderId, 32))) {
+      throw new Error("Betalningsreferensen är ogiltig. Kontakta WorkTasker.");
+    }
+    return value;
+  }
+  const value = { token: randomHex() };
+  localStorage.setItem(key, JSON.stringify(value));
+  return value;
+}
+
+function writeOrder(hash: string, value: PaymentRecord): void {
+  localStorage.setItem(STORAGE_PREFIX + workTaskerPaymentMode() + ":" + hash, JSON.stringify(value));
+}
+
+async function api(body: object): Promise<unknown> {
+  let request: object = { ...body, mode: workTaskerPaymentMode() };
+  if (workTaskerPaymentMode() === "test") {
+    const testAccess = sessionStorage.getItem("WorkTaskerOrderTestAccess") || window.prompt("Intern testkod (inga riktiga betalningar):");
+    if (!testAccess) throw new Error("Testkod saknas.");
+    sessionStorage.setItem("WorkTaskerOrderTestAccess", testAccess);
+    request = { ...request, test_access: testAccess };
+  }
+  const response = await fetch(API, {
+    method: "POST",
+    credentials: "same-origin",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(request),
+    cache: "no-store",
+  });
+  if (!response.ok) {
+    if (response.status === 403 && workTaskerPaymentMode() === "test") sessionStorage.removeItem("WorkTaskerOrderTestAccess");
+    throw new Error("Betaltjänsten kan inte nås just nu. Försök igen senare.");
+  }
+  return response.json();
+}
+
+function validStatus(value: unknown): value is PaymentStatus {
+  if (typeof value !== "object" || value === null) return false;
+  const status = (value as PaymentStatus).status;
+  return ["pending", "paid", "expired", "revoked"].includes(status);
+}
+
+export async function getWorkTaskerPayment(
+  report: Arsredovisning,
+): Promise<PaymentStatus> {
+  const hash = await paymentIdentity(report);
+  const local = readOrder(hash);
+  if (!local.orderId) return { status: "notStarted" };
+  const result = await api({
+    action: "status",
+    token: local.token,
+    report_hash: hash,
+    order_id: local.orderId,
+  });
+  if (!validStatus(result) || result.order_id !== local.orderId ||
+      result.amount !== 24875 || result.currency !== "sek") {
+    throw new Error("Betalningen kunde inte verifieras.");
+  }
+  if (result.receipt_url) {
+    const url = new URL(result.receipt_url);
+    if (url.protocol !== "https:" || url.hostname !== "pay.stripe.com") {
+      result.receipt_url = null;
+    }
+  }
+  return result;
+}
+
+export async function startWorkTaskerPayment(report: Arsredovisning): Promise<void> {
+  const hash = await paymentIdentity(report);
+  let local = readOrder(hash);
+  if (local.orderId) {
+    const existing = await getWorkTaskerPayment(report);
+    if (existing.status === "paid" && existing.mode === workTaskerPaymentMode()) return;
+    if (existing.status === "paid") throw new Error("Betalningen tillhör en annan miljö.");
+    if (existing.status === "revoked") {
+      throw new Error("Betalningen har återkallats. Kontakta WorkTasker.");
+    }
+    if (existing.status === "expired") {
+      local = { token: randomHex() };
+      writeOrder(hash, local);
+    }
+  }
+  const result = await api({
+    action: "create",
+    token: local.token,
+    report_hash: hash,
+  }) as { status?: string; order_id?: string; url?: string | null };
+  if (!result.order_id || !isHex(result.order_id, 32)) {
+    throw new Error("Betalningsreferensen kunde inte skapas.");
+  }
+  writeOrder(hash, { ...local, orderId: result.order_id });
+  if (result.status === "paid") return;
+  if (result.status !== "pending" || !result.url) {
+    throw new Error("Betalningen kan inte startas. Kontrollera status.");
+  }
+  const url = new URL(result.url);
+  if (url.protocol !== "https:" || url.hostname !== "checkout.stripe.com") {
+    throw new Error("Okänd betalkassa.");
+  }
+  window.location.assign(url.href);
+}
+
+export async function ensureWorkTaskerExport(
+  report: Arsredovisning,
+): Promise<boolean> {
+  if (!isPaidExportEnabled()) return true;
+  try {
+    const status = await getWorkTaskerPayment(report);
+    if (status.status === "paid" && status.mode === workTaskerPaymentMode()) return true;
+    if (status.status === "paid" || status.status === "revoked") {
+      window.alert("Betalningen gäller inte en aktiv produktionsorder. Kontakta WorkTasker.");
+      return false;
+    }
+    if (window.confirm("Färdigställ årsredovisningen för 199 kr exkl. moms (248,75 kr inkl. moms). Vill du öppna Stripes säkra betalkassa?")) {
+      await startWorkTaskerPayment(report);
+    }
+  } catch (error) {
+    window.alert(error instanceof Error ? error.message : "Betalningen gick inte att verifiera.");
+  }
+  return false;
+}
+
+/** Private local recovery file; it is not emailed or uploaded to WorkTasker. */
+export async function makeWorkTaskerPaymentReference(report: Arsredovisning): Promise<string> {
+  const hash = await paymentIdentity(report);
+  const local = readOrder(hash);
+  if (!local.orderId) throw new Error("Det finns ingen order att spara.");
+  return JSON.stringify({
+    version: 1,
+    mode: workTaskerPaymentMode(),
+    report_hash: hash,
+    order_id: local.orderId,
+    token: local.token,
+  });
+}
+
+export async function restoreWorkTaskerPaymentReference(
+  report: Arsredovisning,
+  json: string,
+): Promise<void> {
+  const hash = await paymentIdentity(report);
+  const ref = JSON.parse(json) as {
+    version: number;
+    mode: string;
+    report_hash: string;
+    order_id: string;
+    token: string;
+  };
+  if (ref.version !== 1 || ref.mode !== workTaskerPaymentMode() ||
+      ref.report_hash !== hash || !isHex(ref.order_id, 32) || !isHex(ref.token, 64)) {
+    throw new Error("Betalningsreferensen gäller inte denna rapport eller miljö.");
+  }
+  const result = await api({
+    action: "status",
+    token: ref.token,
+    report_hash: hash,
+    order_id: ref.order_id,
+  });
+  if (!validStatus(result) || result.order_id !== ref.order_id ||
+      result.amount !== 24875 || result.currency !== "sek" ||
+      result.mode !== workTaskerPaymentMode()) {
+    throw new Error("Betalningsreferensen kunde inte verifieras.");
+  }
+  const existing = await getWorkTaskerPayment(report);
+  if (existing.status === "paid" && existing.order_id !== ref.order_id) {
+    throw new Error("Den här rapporten har redan en verifierad betalning.");
+  }
+  writeOrder(hash, { token: ref.token, orderId: ref.order_id });
+}

@@ -1,0 +1,35 @@
+name: Stripe report orders – verification
+on:
+  push:
+    branches: [feature/stripe-orders]
+  pull_request:
+    paths:
+      - 'server/stripe-orders/**'
+      - 'src/**'
+      - 'types/env.d.ts'
+      - 'public/config.js'
+      - '.github/workflows/stripe-orders-ci.yml'
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    env:
+      CYPRESS_INSTALL_BINARY: '0'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.4'
+          extensions: pdo_sqlite, curl
+      - run: |
+          php -l server/stripe-orders/index.php
+          php -l server/stripe-orders/lib.php
+          php -l server/stripe-orders/history.php
+          php server/stripe-orders/test.php
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci
+      - run: npm run build

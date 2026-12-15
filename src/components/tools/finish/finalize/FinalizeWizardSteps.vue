@@ -107,6 +107,7 @@ onBeforeUnmount(() => {
   <FinalizeDownloadReport
     v-if="currentStep === 'downloadReport' && ixbrl != null"
     v-model:has-downloaded-pdf="hasDownloadedPdf"
+    :arsredovisning="arsredovisning"
     :current-step-number="4"
     :ixbrl="ixbrl"
     :num-steps="numSteps"

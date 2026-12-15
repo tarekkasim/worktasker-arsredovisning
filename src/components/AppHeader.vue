@@ -21,6 +21,7 @@ import { Dropdown } from "bootstrap";
 import { useModalStore } from "@/components/common/composables/useModalStore.ts";
 import { formatDateForFilename } from "@/util/formatUtils.ts";
 import { printDocument } from "@/util/documentUtils.ts";
+import { ensureWorkTaskerExport } from "@/util/worktaskerPayment.ts";
 
 const props = defineProps<{
   /** Valfri sidrubrik. */
@@ -98,6 +99,7 @@ async function print() {
     return;
   }
 
+  if (!arsredovisning.value || !(await ensureWorkTaskerExport(arsredovisning.value))) return;
   isPrinting.value = true;
   try {
     const ixbrl = await props.getIxbrlForPreview();
@@ -124,6 +126,7 @@ async function exportIXBRL() {
     return;
   }
 
+  if (!arsredovisning.value || !(await ensureWorkTaskerExport(arsredovisning.value))) return;
   isExportingIXBRL.value = true;
 
   try {

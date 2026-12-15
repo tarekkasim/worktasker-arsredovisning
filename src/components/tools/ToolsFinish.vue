@@ -9,6 +9,7 @@ import { nextTick, ref } from "vue";
 import type { ComponentExposed } from "vue-component-type-helpers";
 import FinalizeWizard from "@/components/tools/finish/finalize/FinalizeWizard.vue";
 import type { TodoList } from "@/model/todolist/TodoList.ts";
+import WorkTaskerPayment from "@/components/tools/WorkTaskerPayment.vue";
 
 defineProps<{
   /** Årsredovisningen som ska exporteras. */
@@ -33,6 +34,7 @@ async function showFinalizeWizard() {
 
 <template>
   <div class="d-inline-flex justify-content-end gap-2">
+    <WorkTaskerPayment :arsredovisning="arsredovisning" />
     <button
       class="btn btn-primary"
       data-testid="show-finalize-wizard-button"

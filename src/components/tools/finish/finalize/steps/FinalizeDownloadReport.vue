@@ -10,11 +10,14 @@ import CommonWizardButtons, {
 import type { CommonStepProps } from "@/components/tools/finish/common/steps/CommonStepProps.ts";
 import CommonModalSubtitle from "@/components/common/CommonModalSubtitle.vue";
 import { printDocument } from "@/util/documentUtils.ts";
+import type { Arsredovisning } from "@/model/arsredovisning/Arsredovisning.ts";
+import { ensureWorkTaskerExport } from "@/util/worktaskerPayment.ts";
 
 const props = defineProps<
   CommonStepProps & {
     /** Årsredovisningen i iXBRL-format. */
     ixbrl: string;
+    arsredovisning: Arsredovisning;
   }
 >();
 
@@ -30,6 +33,7 @@ async function exportUnsignedPdf() {
     return;
   }
 
+  if (!(await ensureWorkTaskerExport(props.arsredovisning))) return;
   printDocument(props.ixbrl);
   hasDownloadedPdf.value = true;
 }
