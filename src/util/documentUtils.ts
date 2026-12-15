@@ -111,7 +111,7 @@ export async function convertVueHTMLToiXBRL(
   // Skapa slutlig HTML
   doc.head.innerHTML += `
       <meta http-equiv="content-type" content="text/html; charset=UTF-8" />
-      <meta name="programvara" content="Gredor" />
+      <meta name="programvara" content="WorkTasker" />
       <meta name="programversion" content="${getAppFullVersion()}" />
       <title>${escapeXHTML(title)}</title>
       <style type="text/css">${rulesCss}</style>

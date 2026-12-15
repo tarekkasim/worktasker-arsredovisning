@@ -132,7 +132,7 @@ onMounted(() => {
             <strong>Fel</strong>
             <span class="text-decoration-underline">måste</span> åtgärdas innan
             du fortsätter; vid tekniska fel, mejla
-            <a href="mailto:gredor@potatiz.com">gredor@potatiz.com</a> för hjälp
+            <a href="mailto:info@worktasker.se">info@worktasker.se</a> för hjälp
           </li>
           <li>
             <strong>Varningar</strong> bör om möjligt åtgärdas innan du

@@ -34,7 +34,7 @@ provide("footerTeleportPoint", `#${footerTeleportPointId}`);
       <AppHeader page-title="Ladda upp till Bolagsverket">
         <template #extra-content>
           <RouterLink to="/om" target="_blank" class="header-about-link">
-            Om Gredor <i class="bi bi-box-arrow-up-right"></i>
+            Om WorkTasker <i class="bi bi-box-arrow-up-right"></i>
           </RouterLink>
         </template>
       </AppHeader>

@@ -78,6 +78,6 @@ watch(
     class="d-block mt-2"
   >
     Utifrån organisationsnumret ser företaget inte ut att vara ett aktiebolag.
-    Tänk på att Gredor endast stöder aktiebolag.
+    Tänk på att WorkTasker endast stöder aktiebolag.
   </strong>
 </template>

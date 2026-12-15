@@ -51,7 +51,7 @@ watch(arsredovisningGredorFile, async () => {
       upgradeArsredovisningObject(arsredovisningInput);
       arsredovisning.value = arsredovisningInput;
     } catch {
-      showMessageModal("Filen är ogiltig och kan inte öppnas i Gredor.");
+      showMessageModal("Filen är ogiltig och kan inte öppnas i WorkTasker.");
       arsredovisningGredorFile.value = undefined; // Kommer trigga watchern igen och sätta arsredovisning.value till undefined
     }
   } else {

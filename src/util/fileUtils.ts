@@ -66,7 +66,7 @@ export function parseGredorFile<T>(
 ): DataContainer<T> {
   const dataContainer: DataContainer<T> = JSON.parse(json);
   if (!dataContainer.dataType) {
-    throw new Error("File is not a Gredor file");
+    throw new Error("Filen är inte en giltig WorkTasker-fil");
   }
   if (!allowedDataTypes.includes(dataContainer.dataType)) {
     throw new Error("Data type is not allowed");

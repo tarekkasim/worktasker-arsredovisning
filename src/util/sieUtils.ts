@@ -208,7 +208,7 @@ export async function mapSieFileIntoArsredovisning(
   ) {
     messageCallback(
       "Varning: Årets resultat hittades inte eller var noll i SIE-filen." +
-        " Gredor kommer ändå att importera filen, men du bör kontrollera att" +
+        " WorkTasker kommer ändå att importera filen, men du bör kontrollera att" +
         " du inte har missat att slutföra din bokföring.",
     );
   }
@@ -502,7 +502,7 @@ function reclassifyNegativeSkatteskulder(
 
   messageCallback(
     "Företagets skatteskulder (konto 2510-2519) är negativa enligt SIE-filen;" +
-      " Gredor har fört om dessa så att de istället redovisas som en " +
+      " WorkTasker har fört om dessa så att de istället redovisas som en " +
       " skattefordran under Övriga fordringar. Kontrollera att detta stämmer.",
   );
 

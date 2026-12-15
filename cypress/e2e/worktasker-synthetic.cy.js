@@ -41,7 +41,7 @@ describe("WorkTasker annual report in a subdirectory", () => {
     cy.contains("button", "Nästa").click();
     cy.contains("Steg 2/5", { timeout: 30000 }).should("be.visible");
     cy.contains("button", "Nästa", { timeout: 30000 }).should("be.enabled").click();
-    cy.contains("button", "Ladda ner .gredorfardig-fil").click();
+    cy.contains("button", "Ladda ner WorkTasker-filen").click();
     cy.get("@paymentPrompt").should("have.been.called");
     cy.contains("button", "Nästa").should("be.disabled");
     cy.get('[aria-label="Close"]').filter(":visible").click();
@@ -60,7 +60,7 @@ describe("WorkTasker annual report in a subdirectory", () => {
     cy.contains("button", "Färdigställ inför årsstämma").click();
     cy.contains("button", "Nästa").click();
     cy.contains("button", "Nästa", { timeout: 30000 }).should("be.enabled").click();
-    cy.contains("button", "Ladda ner .gredorfardig-fil").click();
+    cy.contains("button", "Ladda ner WorkTasker-filen").click();
     cy.wait("@syntheticPayment");
     cy.get("@exportBlob").should("have.been.called").then((spy) => {
       const file = spy.getCalls().map((call) => call.args[0]).find((blob) => blob.type === "application/json");
@@ -91,7 +91,7 @@ describe("WorkTasker annual report in a subdirectory", () => {
     cy.contains("button", "Färdigställ inför årsstämma").click();
     cy.contains("button", "Nästa").click();
     cy.contains("button", "Nästa", { timeout: 30000 }).should("be.enabled").click();
-    cy.contains("button", "Ladda ner .gredorfardig-fil").click();
+    cy.contains("button", "Ladda ner WorkTasker-filen").click();
     cy.wait("@syntheticPayment");
     cy.get("@paymentAlert").should("have.been.called");
     cy.contains("button", "Nästa").should("be.disabled");
@@ -148,8 +148,11 @@ describe("New customer SIE import through paid export", () => {
     });
     cy.contains("button", /^Skapa$/).click();
     cy.get("#organisationsnummer").should("have.value","556000-0001");
+    cy.get("#foretagsnamn").then(el => { if (!el.is(":visible")) cy.contains("button", "Företagsinformation").click(); });
     cy.get("#foretagsnamn").type("Syntetisk Testkund AB");
     cy.contains("a", "Underskrifter").click();
+    cy.get("#undertecknandeOrt").then(el => { if (!el.is(":visible")) cy.contains("button", "Ort och datum").click(); });
+    cy.get("#tilltalsnamn0").then(el => { if (!el.is(":visible")) cy.contains("button", "Underskrifter").click(); });
     cy.get("#undertecknandeOrt").type("Uppsala");
     cy.get("#tilltalsnamn0").type("Test");
     cy.get("#efternamn0").type("Exempel");
@@ -159,7 +162,7 @@ describe("New customer SIE import through paid export", () => {
     cy.contains("button", "Nästa").click();
     cy.contains("Steg 2/5", { timeout: 30000 }).should("be.visible");
     cy.contains("button", "Nästa", { timeout: 30000 }).should("be.enabled").click();
-    cy.contains("button", "Ladda ner .gredorfardig-fil").click();
+    cy.contains("button", "Ladda ner WorkTasker-filen").click();
     cy.get("@paymentPrompt").should("have.been.called");
     cy.contains("button", "Nästa").should("be.disabled");
     cy.get('[aria-label="Close"]').filter(":visible").click();
@@ -178,7 +181,7 @@ describe("New customer SIE import through paid export", () => {
     cy.contains("button", "Färdigställ inför årsstämma").click();
     cy.contains("button", "Nästa").click();
     cy.contains("button", "Nästa", { timeout: 30000 }).should("be.enabled").click();
-    cy.contains("button", "Ladda ner .gredorfardig-fil").click();
+    cy.contains("button", "Ladda ner WorkTasker-filen").click();
     cy.wait("@syntheticPayment");
     cy.get("@exportBlob").should("have.been.called").then((spy) => {
       const file = spy.getCalls().map((call) => call.args[0]).find((blob) => blob.type === "application/json");
@@ -211,7 +214,7 @@ describe("New customer SIE import through paid export", () => {
     cy.contains("button", "Färdigställ inför årsstämma").click();
     cy.contains("button", "Nästa").click();
     cy.contains("button", "Nästa", { timeout: 30000 }).should("be.enabled").click();
-    cy.contains("button", "Ladda ner .gredorfardig-fil").click();
+    cy.contains("button", "Ladda ner WorkTasker-filen").click();
     cy.wait("@syntheticPayment");
     cy.get("@paymentAlert").should("have.been.called");
     cy.contains("button", "Nästa").should("be.disabled");

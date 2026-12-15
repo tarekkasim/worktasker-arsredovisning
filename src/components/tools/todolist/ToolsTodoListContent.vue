@@ -96,7 +96,7 @@ const todoList = defineModel<TodoList>("todoList", { required: true });
     <i class="bi bi-check2-circle fs-1 mb-3 d-block"></i>
     <p class="empty-state-title">Allt klart!</p>
     <p class="empty-state-text">
-      Här visas meddelanden från Gredor, t.ex. när fel upptäcks i
+      Här visas meddelanden från WorkTasker, t.ex. när fel upptäcks i
       årsredovisningen. Just nu finns det ingenting att åtgärda.
     </p>
   </div>

@@ -54,9 +54,9 @@ async function exportUnsignedPdf() {
 
       <p>
         Efter att du har skrivit ut årsredovisningen är det
-        <strong>mycket viktigt</strong> att du signerar den. Gredors
+        <strong>mycket viktigt</strong> att du signerar den. WorkTaskers
         rekommendation är att skriva ut årsredovisningen till en PDF-fil och
-        sedan använda gratistjänten
+        sedan använda gratistjänsten
         <a href="https://elektronisksignering.se/" target="_blank"
           >elektronisksignering.se</a
         >

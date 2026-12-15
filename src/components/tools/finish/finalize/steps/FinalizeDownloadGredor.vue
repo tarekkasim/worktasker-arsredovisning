@@ -57,18 +57,18 @@ async function exportGredorfardig() {
 <template>
   <div>
     <CommonModalSubtitle>
-      Steg {{ currentStepNumber }}/{{ numSteps }}: Ladda ner .gredorfardig-fil
+      Steg {{ currentStepNumber }}/{{ numSteps }}: Ladda ner WorkTasker-filen
     </CommonModalSubtitle>
 
     <div class="file-zone">
       <div class="download-zone">
         <button class="btn btn-primary" @click="exportGredorfardig">
-          Ladda ner .gredorfardig-fil
+          Ladda ner WorkTasker-filen
         </button>
       </div>
 
       <p>
-        Du kommer behöva .gredorfardig-filen senare när du laddar upp
+        Du behöver WorkTasker-filen senare när du laddar upp
         årsredovisningen separat.
       </p>
     </div>
