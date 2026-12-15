@@ -8,7 +8,7 @@
  * validering och nedladdning av nödvändiga filer.
  */
 
-import { onBeforeUnmount, onMounted, ref } from "vue";
+import { onBeforeUnmount, onMounted, provide, ref, watch } from "vue";
 import type { Arsredovisning } from "@/model/arsredovisning/Arsredovisning.ts";
 import FinalizeDownloadReport from "@/components/tools/finish/finalize/steps/FinalizeDownloadReport.vue";
 import type { ComponentExposed } from "vue-component-type-helpers";
@@ -28,6 +28,17 @@ const props = defineProps<{
   /** Modalen som wizarden ligger i. */
   modal?: ComponentExposed<typeof CommonModal>;
 }>();
+
+// Keep invitations in this wizard only, separate from saved report data.
+const invitations = ref({ link: "", people: [] as { name: string; email: string }[] });
+watch(() => props.arsredovisning, (report) => {
+  const people = report.redovisningsinformation.underskrifter.map(person => ({
+    name: [person.tilltalsnamn, person.efternamn].filter(Boolean).join(" "),
+    email: "",
+  }));
+  invitations.value = { link: "", people: people.length ? people : [{ name: "", email: "" }] };
+}, { immediate: true });
+provide("worktasker-invitations", invitations);
 
 /** Att-åtgärda-lista där fel/varningar kan läggas till av denna komponent. */
 const todoList = defineModel<TodoList>("todoList", {
