@@ -339,7 +339,7 @@ describe("WorkTasker landing page", () => {
         expect(el[0].scrollWidth).to.be.at.most(el[0].clientWidth + 1);
       });
       cy.contains("button","Tillbaka").click();
-      cy.contains("button","Välj fil").should("be.visible");
+      cy.get('.modal.show [data-testid="new-arsredovisning-sie-file-input"]').contains("button", "Välj fil").scrollIntoView().should("be.visible");
       cy.get(".modal.show .btn-close").click();
       cy.get(".modal.show").should("not.exist");
       cy.get(".welcome-brand").click();
