@@ -78,10 +78,55 @@ function writeOrder(hash: string, value: PaymentRecord): void {
   localStorage.setItem(STORAGE_PREFIX + workTaskerPaymentMode() + ":" + hash, JSON.stringify(value));
 }
 
+function paymentDialog(message: string, action: string, code = false): Promise<string> {
+  return new Promise((resolve) => {
+    const dialog = document.createElement("dialog");
+    dialog.style.cssText = "width:min(420px,92vw);border:0;border-radius:14px;padding:24px;box-shadow:0 10px 60px #0004";
+    const title = document.createElement("h4");
+    title.textContent = "WorkTasker · Betaltest";
+    dialog.setAttribute("aria-label", title.textContent);
+    const description = document.createElement("p");
+    description.textContent = message;
+    const form = document.createElement("form");
+    form.method = "dialog";
+    const field = document.createElement("input");
+    if (code) {
+      field.type = "password";
+      field.required = true;
+      field.autocomplete = "off";
+      field.placeholder = "Intern testkod";
+      field.setAttribute("aria-label", field.placeholder);
+      field.className = "form-control mb-3";
+      form.append(field);
+    }
+    const ok = document.createElement("button");
+    ok.value = "ok";
+    ok.className = "btn btn-primary me-2";
+    ok.textContent = action;
+    form.append(ok);
+    if (action !== "Stäng") {
+      const cancel = document.createElement("button");
+      cancel.type = "button";
+      cancel.className = "btn btn-outline-secondary";
+      cancel.textContent = "Avbryt";
+      cancel.onclick = () => dialog.close();
+      form.append(cancel);
+    }
+    dialog.append(title, description, form);
+    document.body.append(dialog);
+    dialog.onclose = () => {
+      const answer = dialog.returnValue === "ok" ? (code ? field.value.trim() : "ok") : "";
+      dialog.remove();
+      resolve(answer);
+    };
+    dialog.showModal();
+  });
+}
+
 async function api(body: object): Promise<unknown> {
   let request: object = { ...body, mode: workTaskerPaymentMode() };
   if (workTaskerPaymentMode() === "test") {
-    const testAccess = sessionStorage.getItem("WorkTaskerOrderTestAccess") || window.prompt("Intern testkod (inga riktiga betalningar):");
+    const testAccess = sessionStorage.getItem("WorkTaskerOrderTestAccess") || await paymentDialog("Ange WorkTaskers interna testkod. Inga riktiga pengar dras.", "Fortsätt", true);
     if (!testAccess) throw new Error("Testkod saknas.");
     sessionStorage.setItem("WorkTaskerOrderTestAccess", testAccess);
     request = { ...request, test_access: testAccess };
@@ -94,7 +139,13 @@ async function api(body: object): Promise<unknown> {
     cache: "no-store",
   });
   if (!response.ok) {
-    if (response.status === 403 && workTaskerPaymentMode() === "test") sessionStorage.removeItem("WorkTaskerOrderTestAccess");
+    if (workTaskerPaymentMode() === "test") {
+      if (response.status === 403) {
+        sessionStorage.removeItem("WorkTaskerOrderTestAccess");
+        throw new Error("Åtkomst nekad (403). Kontrollera testkoden och försök igen.");
+      }
+      throw new Error("Betalservern svarade med HTTP " + response.status + ". Ingen export har låsts upp.");
+    }
     throw new Error("Betaltjänsten kan inte nås just nu. Försök igen senare.");
   }
   return response.json();
@@ -177,11 +228,13 @@ export async function ensureWorkTaskerExport(
       window.alert("Betalningen gäller inte en aktiv produktionsorder. Kontakta WorkTasker.");
       return false;
     }
-    if (window.confirm("Färdigställ årsredovisningen för 199 kr exkl. moms (248,75 kr inkl. moms). Vill du öppna Stripes säkra betalkassa?")) {
+    if (workTaskerPaymentMode() === "test" ? await paymentDialog("Öppna Stripes testkassa för 248,75 kr inklusive moms. Inga riktiga pengar dras.", "Öppna testkassan") : window.confirm("Färdigställ årsredovisningen för 199 kr exkl. moms (248,75 kr inkl. moms). Vill du öppna Stripes säkra betalkassa?")) {
       await startWorkTaskerPayment(report);
     }
   } catch (error) {
-    window.alert(error instanceof Error ? error.message : "Betalningen gick inte att verifiera.");
+    const message = error instanceof Error ? error.message : "Betalningen gick inte att verifiera.";
+    if (workTaskerPaymentMode() === "test") await paymentDialog(message, "Stäng");
+    else window.alert(message);
   }
   return false;
 }

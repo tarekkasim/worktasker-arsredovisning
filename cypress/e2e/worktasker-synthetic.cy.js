@@ -46,7 +46,7 @@ describe("WorkTasker annual report in a subdirectory", () => {
     cy.contains("details", "Hämtade filer").should("contain", "Öppna sparad fil").and("contain", "Kopia_Årsredovisning").and("contain", "Utkast_Årsredovisning").and("not.contain", ".gredor");
     cy.contains("summary", "Hur öppnar jag kopian igen?").click();
     cy.contains("button", "Spara kopia").click();
-    cy.get("@paymentPrompt").should("have.been.called");
+    cy.contains("dialog", "Öppna testkassan").contains("button", "Avbryt").click();
     cy.contains("Kopian sparades inte.").should("be.visible");
     cy.contains("button", "Nästa").should("be.disabled");
     cy.get('[aria-label="Close"]').filter(":visible").click();
@@ -176,7 +176,7 @@ describe("New customer SIE import through paid export", () => {
     cy.contains("Steg 2/5", { timeout: 30000 }).should("be.visible");
     cy.contains("button", "Nästa", { timeout: 30000 }).should("be.enabled").click();
     cy.contains("button", "Spara kopia").click();
-    cy.get("@paymentPrompt").should("have.been.called");
+    cy.contains("dialog", "Öppna testkassan").contains("button", "Avbryt").click();
     cy.contains("Kopian sparades inte.").should("be.visible");
     cy.contains("button", "Nästa").should("be.disabled");
     cy.get('[aria-label="Close"]').filter(":visible").click();
