@@ -66,6 +66,11 @@ jobs:
           head -c 5 cypress/downloads/worktasker-synthetic-report.pdf | grep -q '%PDF-'
           if command -v pdftotext >/dev/null; then
             pdftotext cypress/downloads/worktasker-synthetic-report.pdf - | grep -qi 'årsredovisning'
+            test -s cypress/downloads/worktasker-synthetic-direct.pdf
+            pdftotext cypress/downloads/worktasker-synthetic-direct.pdf "$RUNNER_TEMP/direct-report.txt"
+            grep -qi 'Resultaträkning' "$RUNNER_TEMP/direct-report.txt"
+            grep -qi 'Årets resultat' "$RUNNER_TEMP/direct-report.txt"
+            grep -qi 'Balansräkning' "$RUNNER_TEMP/direct-report.txt"
           fi
       - uses: actions/upload-artifact@v4
         if: always()
@@ -73,6 +78,7 @@ jobs:
           name: synthetic-browser-evidence
           path: |
             cypress/downloads/worktasker-synthetic-report.*
+            cypress/downloads/worktasker-synthetic-direct.pdf
             cypress/screenshots/
             cypress/videos/
           if-no-files-found: ignore

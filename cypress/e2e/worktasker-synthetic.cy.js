@@ -41,6 +41,7 @@ describe("WorkTasker annual report in a subdirectory", () => {
     cy.contains("button", "Nästa").click();
     cy.contains("Steg 2/5", { timeout: 30000 }).should("be.visible");
     cy.contains("button", "Nästa", { timeout: 30000 }).should("be.enabled").click();
+    cy.contains("PDF och redigerbar kopia ingår i samma köp för 1 248,75 kr inkl. moms.").should("be.visible");
     cy.contains("summary", "Hur öppnar jag kopian igen?").click();
     cy.get("details[open] a").should("have.attr", "href", Cypress.config("baseUrl") + "/betalning-preview/");
     cy.contains("details", "Hämtade filer").should("contain", "Öppna sparad fil").and("contain", "Kopia_Årsredovisning").and("contain", "Utkast_Årsredovisning").and("not.contain", ".gredor");
@@ -110,8 +111,9 @@ describe("WorkTasker annual report in a subdirectory", () => {
     cy.get("@exportBlob").then(spy => {
       const pdf = spy.getCalls().map(c => c.args[0]).find(f => f.type === "application/pdf");
       expect(pdf.size).to.be.greaterThan(5000);
-      return pdf.slice(0, 5).text().then(s => expect(s).to.eq("%PDF-"));
-    });
+      return pdf.slice(0, 5).text().then(s => expect(s).to.eq("%PDF-")).then(() =>
+        pdf.arrayBuffer()).then(buffer => Cypress.Buffer.from(buffer).toString("base64"));
+    }).then(base64 => cy.writeFile("cypress/downloads/worktasker-synthetic-direct.pdf", base64, "base64"));
     cy.contains("button", "Nästa").should("be.enabled").click();
     cy.contains("Steg 5/5").should("be.visible");
     cy.contains("a", "Signera själv").should("have.attr", "href", "https://elektronisksignering.se/signera-direkt/");
@@ -360,5 +362,33 @@ describe("WorkTasker landing page", () => {
       cy.get(".welcome-brand").click();
       cy.location("pathname").should("eq","/betalning-preview/");
     }
+  });
+});
+
+describe("Manual report with no business activity", () => {
+  it("blocks missing income statement, permits a confirmed zero result in both years", () => {
+    cy.visit("/betalning-preview/", { onBeforeLoad(win) {
+      win.sessionStorage.setItem("WorkTaskerOrderTestAccess", "synthetic-only");
+    }});
+    cy.contains("button", "Skapa årsredovisning", { timeout: 30000 }).click();
+    cy.contains("button", "Fyll i själv").click();
+    cy.get('[data-testid="new-arsredovisning-modal-orgnr"] input, input[data-testid="new-arsredovisning-modal-orgnr"]').first().type("556000-0019");
+    cy.contains(".modal.show button", /^Skapa$/).should("be.enabled").click();
+    cy.contains("button", "Betalning och kvitto").click();
+    cy.get(".payment-panel [role=alert]").should("contain", "Resultaträkningen 2025-12-31 saknar ett giltigt årets resultat")
+      .and("contain", "Resultaträkningen 2024-12-31 saknar ett giltigt årets resultat");
+    cy.contains("button", "Fortsätt till Stripe").should("not.exist");
+    cy.get('[aria-label="Stäng"]').filter(":visible").click();
+    cy.contains("a", /^Resultaträkning$/).click();
+    cy.get('[data-testid^="edit-se-gen-base:Nettoomsattning-"][data-testid$="-current-year"]').first()
+      .then(el => { if (!el.is(":visible")) cy.contains("button", /^Resultaträkning$/).click(); });
+    cy.get('[data-testid^="edit-se-gen-base:Nettoomsattning-"][data-testid$="-current-year"]').filter(":visible").first().type("0");
+    cy.get('[data-testid^="edit-se-gen-base:Nettoomsattning-"][data-testid$="-previous-year-1"]').filter(":visible").first().type("0");
+    cy.get('[data-testid^="edit-se-gen-base:AretsResultat-"][data-testid$="-current-year"]').first().should("have.value", "0");
+    cy.get('[data-testid^="edit-se-gen-base:AretsResultat-"][data-testid$="-previous-year-1"]').first().should("have.value", "0");
+    cy.contains("button", "Betalning och kvitto").click();
+    cy.get(".payment-panel [role=alert]").should("not.contain", "saknar ett giltigt årets resultat");
+    cy.get('[aria-label="Stäng"]').filter(":visible").click();
+    cy.get(".arsredovisning-content table").contains("h2", "Resultaträkning").should("exist");
   });
 });

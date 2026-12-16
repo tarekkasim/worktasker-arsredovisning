@@ -72,6 +72,10 @@ export async function makeAnnualPdf(html: string, report: Arsredovisning) {
   const root = template.content.querySelector(".arsredovisning-content");
   const cover = root?.querySelector(".cover");
   if (!root || !cover || !root.querySelector("table")) throw new Error("Rapporten saknar innehåll");
+  // Never silently export an incomplete report if the renderer omits a required statement.
+  if (!Array.from(root.querySelectorAll("table h2")).some(h => read(h) === "Resultaträkning")) {
+    throw new Error("Resultaträkningen saknas i PDF-underlaget");
+  }
   const company = report.foretagsinformation.foretagsnamn;
   const org = report.foretagsinformation.organisationsnummer;
   const year = report.verksamhetsarNuvarande;

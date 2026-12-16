@@ -16,6 +16,9 @@ type PaymentStatus = {
 const API = "/betalning/";
 const ORDER_AMOUNT = 124875;
 const LEGACY_ORDER_AMOUNT = 24875;
+export const WORKTASKER_ORDER_PRICE_INCL_VAT = new Intl.NumberFormat("sv-SE", {
+  minimumFractionDigits: 2, maximumFractionDigits: 2,
+}).format(ORDER_AMOUNT / 100).replace(/[\u00a0\u202f]/g, " ") + " kr";
 const knownAmount = (value: number | undefined) => value === ORDER_AMOUNT || value === LEGACY_ORDER_AMOUNT;
 
 export function workTaskerPaymentMode(): "test" | "live" {

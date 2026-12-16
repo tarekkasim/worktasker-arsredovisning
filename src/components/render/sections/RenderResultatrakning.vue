@@ -89,6 +89,10 @@ function getDisplayAsLevelForBelopprad(
       </tbody>
     </table>
   </div>
+  <div v-else>
+    <h2>Resultaträkning</h2>
+    <p>Resultaträkningen saknar uppgifter. Fyll i intäkter och kostnader, även om årets resultat är noll.</p>
+  </div>
 </template>
 
 <style lang="scss" scoped>

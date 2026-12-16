@@ -18,7 +18,7 @@ import { requestSaveFile } from "@/util/fileUtils.ts";
 import CommonModalSubtitle from "@/components/common/CommonModalSubtitle.vue";
 import { askPassword, reportFilename, serializeReport } from "@/util/reportFile.ts";
 import { computed, onMounted, ref } from "vue";
-import { ensureWorkTaskerExport, isPaidExportEnabled, getWorkTaskerPayment, workTaskerPaymentMode } from "@/util/worktaskerPayment.ts";
+import { ensureWorkTaskerExport, isPaidExportEnabled, getWorkTaskerPayment, workTaskerPaymentMode, WORKTASKER_ORDER_PRICE_INCL_VAT } from "@/util/worktaskerPayment.ts";
 
 const props = defineProps<
   CommonStepProps & {
@@ -120,7 +120,7 @@ const reopenUrl = new URL("./", window.location.href);
     </CommonModalSubtitle>
 
     <p v-if="verified" class="text-success fw-bold">Betalningen är verifierad. PDF och kopia ingår.</p>
-    <p v-else-if="paidExport">PDF och redigerbar kopia ingår i samma köp för 248,75 kr inkl. moms.</p>
+    <p v-else-if="paidExport">PDF och redigerbar kopia ingår i samma köp för {{ WORKTASKER_ORDER_PRICE_INCL_VAT }} inkl. moms.</p>
     <p v-if="exportStopped" role="status" class="alert alert-warning">{{ exportStopped }} Välj ett alternativ för att försöka igen. Har du betalat? Kontrollera status under Betalning och kvitto.</p>
     <div v-if="reviewTax" class="alert alert-warning small" role="status">
       <strong>Kontrollera årets skatt.</strong> Resultatet är positivt och oförändrat efter skatt. Kontrollera mot skatteberäkningen och bokföringen innan du skriver under. Om skatten ska vara noll behöver du inte ändra beloppen.

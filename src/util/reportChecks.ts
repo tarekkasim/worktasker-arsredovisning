@@ -35,6 +35,16 @@ export function reportChecks(report: Arsredovisning, html?: string | null): stri
         " kr, eget kapital och skulder " + fmt(b) + " kr. Differens " + fmt(a.minus(b).abs()) + " kr. Kontrollera bokföringen och rätta underlaget.");
     }
   });
+  // A missing result is not the same thing as a confirmed zero result.
+  // Only require the current year and the actual comparative column (one year).
+  const result = report.resultatrakning.find(row =>
+    row.taxonomyItemName === "se-gen-base:AretsResultat") as BaseBeloppradComparable | undefined;
+  [report.verksamhetsarNuvarande, ...report.verksamhetsarTidigare.slice(0, 1)].forEach((year, i) => {
+    if (amount(result, i) === null) {
+      const date = year.slutdatum || (i ? "jämförelseåret" : "aktuellt år");
+      issues.push("Resultaträkningen " + date + " saknar ett giltigt årets resultat. Fyll i intäkter och kostnader under Resultaträkning. Om verksamheten saknar intäkter och kostnader, ange uttryckligen 0 i en intäktsrad för det året.");
+    }
+  });
   const sections: [string, unknown][] = [
     ["Grunduppgifter", [report.foretagsinformation.foretagsnamn, report.redovisningsinformation]],
     ["Förvaltningsberättelse → Verksamheten", report.forvaltningsberattelse.filter(r => r.taxonomyItemName.endsWith(":AllmantVerksamheten"))],
