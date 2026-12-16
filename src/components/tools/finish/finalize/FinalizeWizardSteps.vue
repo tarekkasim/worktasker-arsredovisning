@@ -48,6 +48,10 @@ const todoList = defineModel<TodoList>("todoList", {
 const ixbrl = ref<string | null>(null);
 const hasDownloadedGredorfardig = ref<boolean>(false);
 const hasDownloadedPdf = ref<boolean>(false);
+const originalHash = ref("");
+watch(() => JSON.stringify({ ...props.arsredovisning, gredorState: undefined }), () => {
+  originalHash.value = "";
+});
 
 const numSteps = 5;
 const currentStep = ref<"reminder" | "gredorValidation" | "downloadGredor" | "downloadReport" | "finish">("reminder");
@@ -64,13 +68,17 @@ async function signingVersion() {
 async function rememberSigning() {
   try {
     const version = await signingVersion();
-    if (currentStep.value === "finish") sessionStorage.setItem(signingResumeKey, version);
+    if (currentStep.value === "finish") {
+      sessionStorage.setItem(signingResumeKey, version);
+      if (originalHash.value) sessionStorage.setItem(signingResumeKey + ":original", JSON.stringify({ version, hash: originalHash.value }));
+      else sessionStorage.removeItem(signingResumeKey + ":original");
+    }
   } catch {
     // The signing workflow still works if browser storage is unavailable.
   }
 }
 function clearSigningResume() {
-  try { sessionStorage.removeItem(signingResumeKey); } catch { /* optional storage */ }
+  try { sessionStorage.removeItem(signingResumeKey); sessionStorage.removeItem(signingResumeKey + ":original"); } catch { /* optional storage */ }
 }
 async function resumeSigning() {
   try {
@@ -81,6 +89,8 @@ async function resumeSigning() {
       return;
     }
     if (currentStep.value !== "reminder") return;
+    const reference = JSON.parse(sessionStorage.getItem(signingResumeKey + ":original") || "null");
+    if (reference?.version === remembered && typeof reference.hash === "string" && /^[a-f0-9]{64}$/.test(reference.hash)) originalHash.value = reference.hash;
     hasDownloadedGredorfardig.value = true;
     hasDownloadedPdf.value = true;
     currentStep.value = "finish";
@@ -166,6 +176,7 @@ onBeforeUnmount(() => {
   <FinalizeDownloadReport
     v-if="currentStep === 'downloadReport' && ixbrl != null"
     v-model:has-downloaded-pdf="hasDownloadedPdf"
+    v-model:original-hash="originalHash"
     :arsredovisning="arsredovisning"
     :current-step-number="4"
     :ixbrl="ixbrl"
@@ -176,6 +187,7 @@ onBeforeUnmount(() => {
   />
   <FinalizeFinish
     v-if="currentStep === 'finish'"
+    :original-hash="originalHash"
     :arsredovisning="arsredovisning"
     :current-step-number="5"
     :ixbrl="ixbrl"
