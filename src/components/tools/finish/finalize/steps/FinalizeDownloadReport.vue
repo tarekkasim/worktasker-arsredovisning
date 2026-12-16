@@ -1,7 +1,6 @@
 <script lang="ts" setup>
 import { ref } from "vue";
 import { downloadAnnualPdf } from "@/util/annualPdf.ts";
-import SigningOptions from "./SigningOptions.vue";
 /**
  * En komponent för att ladda ner den färdigställda årsredovisningen som PDF
  * eller skriva ut den.
@@ -89,11 +88,12 @@ async function exportUnsignedPdf() {
         <summary>Vill du skriva ut på papper?</summary>
         Välj <strong>Skriv ut / PDF</strong> och sedan din skrivare. Avmarkera <strong>Sidhuvud och sidfot</strong> under fler inställningar för att undvika webbadress och utskriftsdatum.
       </details>
-      <SigningOptions />
+      <p class="mb-2"><strong>Nästa steg:</strong> Signera kostnadsfritt med BankID och lägg till den signerade PDF-filen här i WorkTasker.</p>
     </div>
 
     <CommonWizardButtons
       :next-button-disabled="!hasDownloadedPdf"
+      next-button-text="Nästa: signera"
       :previous-button-hidden="currentStepNumber === 1"
       @go-to-previous-step="emit('goToPreviousStep')"
       @go-to-next-step="emit('goToNextStep')"

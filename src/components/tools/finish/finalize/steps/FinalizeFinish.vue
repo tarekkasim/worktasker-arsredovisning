@@ -1,5 +1,7 @@
 <script lang="ts" setup>
 import SigningOptions from "./SigningOptions.vue";
+import { computed } from "vue";
+import type { Arsredovisning } from "@/model/arsredovisning/Arsredovisning.ts";
 /**
  * En komponent för att ladda ner en .gredorfardig-fil som innehåller den
  * färdiga årsredovisningen.
@@ -15,7 +17,8 @@ import CommonWizardButtons, {
 import type { CommonStepProps } from "@/components/tools/finish/common/steps/CommonStepProps.ts";
 import CommonModalSubtitle from "@/components/common/CommonModalSubtitle.vue";
 
-defineProps<CommonStepProps>();
+const props = defineProps<CommonStepProps & { arsredovisning: Arsredovisning }>();
+const expectedNames = computed(() => props.arsredovisning.redovisningsinformation.underskrifter.map(person => [person.tilltalsnamn, person.efternamn].filter(Boolean).join(" ")).filter(Boolean));
 
 const emit = defineEmits<CommonWizardButtonsEmits>();
 </script>
@@ -23,11 +26,12 @@ const emit = defineEmits<CommonWizardButtonsEmits>();
 <template>
   <div>
     <CommonModalSubtitle>
-      Steg {{ currentStepNumber }}/{{ numSteps }}: Guiden är klar
+      Steg {{ currentStepNumber }}/{{ numSteps }}: Signera och spara
     </CommonModalSubtitle>
 
     <p>Kontrollera att alla uppgifter stämmer innan ni skriver under årsredovisningen och håller årsstämman.</p>
-    <SigningOptions />
+    <SigningOptions :expected-names="expectedNames" />
+    <p class="small">Vill du signera på papper eller fortsätta senare? Välj Klar utan att lägga till någon fil.</p>
     <p>Fastställelseintyget hanteras separat efter årsstämman. Vid digital inlämning undertecknas det i Bolagsverkets e-tjänst.</p>
     <p class="mb-0"><strong>Årsredovisningen är inte inskickad.</strong> Du behöver lämna in den till Bolagsverket separat. Välj <strong>Klar</strong> för att stänga guiden.</p>
 
