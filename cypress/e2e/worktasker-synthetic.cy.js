@@ -116,6 +116,24 @@ describe("WorkTasker annual report in a subdirectory", () => {
     }).then(base64 => cy.writeFile("cypress/downloads/worktasker-synthetic-direct.pdf", base64, "base64"));
     cy.contains("button", "Nästa").should("be.enabled").click();
     cy.contains("Steg 5/5").should("be.visible");
+    cy.window().should(win => {
+      expect(win.sessionStorage.getItem("WorkTaskerFreeSigningV1:/betalning-preview/")).to.match(/^[a-f0-9]{64}$/);
+    });
+    cy.get('[aria-label="Close"]').filter(":visible").click();
+    cy.contains("button", "Färdigställ inför årsstämma").click();
+    cy.contains("Steg 5/5", { timeout: 30000 }).should("be.visible");
+    cy.get('[data-testid="signed-pdf-input"]').selectFile({
+      contents: Cypress.Buffer.from("not a PDF"), fileName: "fel.pdf", mimeType: "application/pdf"
+    }, { force: true });
+    cy.contains("Filen ser inte ut som en komplett PDF.").should("be.visible");
+    cy.get('[data-testid="signed-pdf-input"]').selectFile("cypress/downloads/worktasker-synthetic-direct.pdf", { force: true });
+    cy.contains("PDF mottagen").should("be.visible");
+    cy.contains("inte som en verifierad underskrift").should("be.visible");
+    cy.get("#worktasker-manual-signature-check").should("not.be.checked");
+    cy.get("#worktasker-manual-signature-check").check();
+    cy.contains("WorkTasker har inte verifierat signaturerna automatiskt.").should("be.visible");
+    cy.contains("button", "Ta bort fil").click();
+    cy.contains("PDF mottagen").should("not.exist");
     cy.contains("a", "Signera själv").should("have.attr", "href", "https://elektronisksignering.se/signera-direkt/");
     cy.contains("a", "Öppna Min eBox").should("have.attr", "href", "https://min.ebox.nu/v2.htm");
     cy.contains("summary", "Bjud in fler").click();
