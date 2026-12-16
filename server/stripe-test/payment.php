@@ -23,6 +23,6 @@ function wt_paid_test_session(array $s, string $id, string $reference): bool {
         && ($s['mode'] ?? null) === 'payment'
         && ($s['status'] ?? null) === 'complete'
         && ($s['payment_status'] ?? null) === 'paid'
-        && ($s['amount_total'] ?? null) === 24875
+        && ($s['amount_total'] ?? null) === 124875
         && ($s['currency'] ?? null) === 'sek';
 }

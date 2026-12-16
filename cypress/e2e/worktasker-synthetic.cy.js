@@ -15,7 +15,7 @@ describe("WorkTasker annual report in a subdirectory", () => {
         expect(req.body.action).to.eq("status");
         expect(req.body.order_id).to.eq(orderId);
         req.reply({ statusCode: 200, body: {
-          status, order_id: orderId, mode: "test", amount: 24875,
+          status, order_id: orderId, mode: "test", amount: 124875,
           currency: "sek", receipt_url: "https://pay.stripe.com/receipts/synthetic",
         } });
       }
@@ -167,7 +167,7 @@ describe("New customer SIE import through paid export", () => {
         expect(req.body.action).to.eq("status");
         expect(req.body.order_id).to.eq(orderId);
         req.reply({ statusCode: 200, body: {
-          status, order_id: orderId, mode: "test", amount: 24875,
+          status, order_id: orderId, mode: "test", amount: 124875,
           currency: "sek", receipt_url: "https://pay.stripe.com/receipts/synthetic",
         } });
       }

@@ -27,6 +27,9 @@ jobs:
           php -l server/stripe-orders/lib.php
           php -l server/stripe-orders/history.php
           php server/stripe-orders/test.php
+          php -l server/stripe-test/index.php
+          php -l server/stripe-test/payment.php
+          php server/stripe-test/test.php
       - uses: actions/setup-node@v4
         with:
           node-version: '24'

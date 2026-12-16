@@ -82,7 +82,8 @@ onMounted(() => {
         <strong>WorkTasker Årsredovisning</strong>
         <button class="btn-close" aria-label="Stäng" type="button" @click="open = false"></button>
       </div>
-      <p class="mt-2 mb-1">199 kr exkl. moms · 248,75 kr inkl. moms</p>
+      <p v-if="order?.status === 'paid' && order.amount === 24875" class="mt-2 mb-1">Tidigare pris: 199 kr exkl. moms · 248,75 kr inkl. moms</p>
+      <p v-else class="mt-2 mb-1">999 kr exkl. moms · 1 248,75 kr inkl. moms</p>
       <p class="small">Engångsbetalning för den aktuella årsredovisningen. Utkast och förhandsgranskning är kostnadsfria.</p>
       <div aria-live="polite">
         <p v-if="busy">Kontrollerar betalningen…</p>
@@ -99,7 +100,7 @@ onMounted(() => {
         <p v-if="order?.order_id" class="small text-break">Ordernummer: {{ order.order_id }}</p>
       </div>
       <p v-if="!busy && order && !['paid','revoked'].includes(order.status) && blockers.length" role="alert" class="text-danger">{{ blockers.join(" ") }} Stäng rutan och rätta uppgifterna före betalning.</p>
-      <button v-if="!busy && order && !['paid','revoked'].includes(order.status) && !blockers.length" class="btn btn-primary w-100" type="button" @click="checkout">Fortsätt till Stripe · 248,75 kr</button>
+      <button v-if="!busy && order && !['paid','revoked'].includes(order.status) && !blockers.length" class="btn btn-primary w-100" type="button" @click="checkout">Fortsätt till Stripe · 1 248,75 kr</button>
       <button class="btn btn-link mt-1" :disabled="busy" type="button" @click="refresh">Kontrollera status</button>
       <button v-if="order?.order_id" class="btn btn-link" :disabled="busy" type="button" @click="saveReference">Spara privat betalningsreferens</button>
       <button class="btn btn-link" :disabled="busy" type="button" @click="restoreReference">Återställ betalningsreferens</button>

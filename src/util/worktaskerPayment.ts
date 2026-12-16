@@ -14,6 +14,9 @@ type PaymentStatus = {
 };
 
 const API = "/betalning/";
+const ORDER_AMOUNT = 124875;
+const LEGACY_ORDER_AMOUNT = 24875;
+const knownAmount = (value: number | undefined) => value === ORDER_AMOUNT || value === LEGACY_ORDER_AMOUNT;
 
 export function workTaskerPaymentMode(): "test" | "live" {
   return getConfigValue("VITE_WORKTASKER_ORDER_MODE") === "test" ? "test" : "live";
@@ -171,7 +174,7 @@ export async function getWorkTaskerPayment(
     order_id: local.orderId,
   });
   if (!validStatus(result) || result.order_id !== local.orderId ||
-      result.amount !== 24875 || result.currency !== "sek") {
+      !knownAmount(result.amount) || result.currency !== "sek" || result.mode !== workTaskerPaymentMode()) {
     throw new Error("Betalningen kunde inte verifieras.");
   }
   if (result.receipt_url) {
@@ -195,7 +198,7 @@ export async function startWorkTaskerPayment(report: Arsredovisning): Promise<vo
     if (existing.status === "revoked") {
       throw new Error("Betalningen har återkallats. Kontakta WorkTasker.");
     }
-    if (existing.status === "expired") {
+    if (existing.status === "expired" || (existing.status === "pending" && existing.amount !== ORDER_AMOUNT)) {
       local = { token: randomHex() };
       writeOrder(hash, local);
     }
@@ -236,7 +239,7 @@ export async function ensureWorkTaskerExport(
       window.alert(status.status === "revoked" ? "Betalningen har återkallats. Kontakta WorkTasker." : "Betalningen tillhör en annan miljö.");
       return false;
     }
-    if (workTaskerPaymentMode() === "test" ? await paymentDialog("Öppna Stripes testkassa för 248,75 kr inklusive moms. Inga riktiga pengar dras.", "Öppna testkassan") : window.confirm("Färdigställ årsredovisningen för 199 kr exkl. moms (248,75 kr inkl. moms). Vill du öppna Stripes säkra betalkassa?")) {
+    if (workTaskerPaymentMode() === "test" ? await paymentDialog("Öppna Stripes testkassa för 1 248,75 kr inklusive moms. Inga riktiga pengar dras.", "Öppna testkassan") : window.confirm("Färdigställ årsredovisningen för 999 kr exkl. moms (1 248,75 kr inkl. moms). Vill du öppna Stripes säkra betalkassa?")) {
       await startWorkTaskerPayment(report);
     }
   } catch (error) {
@@ -286,7 +289,7 @@ export async function restoreWorkTaskerPaymentReference(
     order_id: ref.order_id,
   });
   if (!validStatus(result) || result.order_id !== ref.order_id ||
-      result.amount !== 24875 || result.currency !== "sek" ||
+      !knownAmount(result.amount) || result.currency !== "sek" ||
       result.mode !== workTaskerPaymentMode()) {
     throw new Error("Betalningsreferensen kunde inte verifieras.");
   }

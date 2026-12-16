@@ -14,6 +14,8 @@ $db=new PDO('sqlite:'.$path,null,null,[PDO::ATTR_ERRMODE=>PDO::ERRMODE_EXCEPTION
 $db->exec('PRAGMA query_only=ON');
 $out=fopen('php://stdout','w');
 fputcsv($out,['order_id','status','created_utc','updated_utc','amount_sek','currency','mode'],';','"','');
-foreach($db->query('SELECT id,status,created_at,updated_at,mode FROM orders ORDER BY created_at DESC') as $o) {
-    fputcsv($out,[$o['id'],$o['status'],gmdate('c',(int)$o['created_at']),gmdate('c',(int)$o['updated_at']),'248.75','SEK',$o['mode']],';','"','');
+$columns=array_column($db->query('PRAGMA table_info(orders)')->fetchAll(PDO::FETCH_ASSOC),'name');
+$amountColumn=in_array('amount',$columns,true)?'amount':'24875 AS amount';
+foreach($db->query('SELECT id,status,created_at,updated_at,mode,'.$amountColumn.' FROM orders ORDER BY created_at DESC') as $o) {
+    fputcsv($out,[$o['id'],$o['status'],gmdate('c',(int)$o['created_at']),gmdate('c',(int)$o['updated_at']),number_format(wt_order_amount($o)/100,2,'.',''),'SEK',$o['mode']],';','"','');
 }

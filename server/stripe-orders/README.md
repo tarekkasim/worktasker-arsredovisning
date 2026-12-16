@@ -20,3 +20,6 @@ The existing isolated Stripe test checkout passed on 15 December 2026. This is a
 * Export UI flags in config.js: VITE_WORKTASKER_PAID_EXPORT=true and VITE_WORKTASKER_ORDER_MODE=test for a private staging build; production mode must be live. Do not set these on the existing public free beta yet.
 
 The private admin CLI history.php may be run from a non-public directory: php history.php test (or live). It exports order identifiers, status, UTC timestamps, amount and mode; it does not print payment tokens, report fingerprints, card data or receipt URLs.
+
+## Pricing (16 December 2026)
+New orders cost SEK 999 excluding 25% VAT (SEK 1,248.75 inclusive; 124875 öre). The database stores the amount per order. Existing orders migrate to their original SEK 248.75 inclusive; a pending legacy checkout must be replaced with a fresh order. Historical payments remain verifiable at their agreed amount. Deploy frontend and API together in staging; do not activate live payments yet.

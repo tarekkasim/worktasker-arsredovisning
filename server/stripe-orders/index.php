@@ -65,7 +65,7 @@ try {
     $o=wt_order_by($db,'id',$id);
     if(!$o||!wt_order_authorized($o,$token,$report,$mode))reply(['error'=>'Order not found'],404);
     $o=wt_order_reconcile($db,$o,$key,$mode);
-    reply(['order_id'=>$o['id'],'status'=>$o['status'],'amount'=>WT_ORDER_AMOUNT,'currency'=>WT_ORDER_CURRENCY,'mode'=>$mode,'receipt_url'=>$o['receipt_url']]);
+    reply(['order_id'=>$o['id'],'status'=>$o['status'],'amount'=>wt_order_amount($o),'currency'=>WT_ORDER_CURRENCY,'mode'=>$mode,'receipt_url'=>$o['receipt_url']]);
   }
   reply(['error'=>'Invalid action'],400);
 } catch(Throwable $e) { error_log('WorkTasker order API operation failed');reply(['error'=>'Checkout temporarily unavailable'],503); }

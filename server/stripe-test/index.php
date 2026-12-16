@@ -59,7 +59,7 @@ if (isset($_GET['session_id'])) {
     try {
         $checkout = wt_stripe_request($key, 'GET', '/v1/checkout/sessions/'.rawurlencode($id));
         if (wt_paid_test_session($checkout, $id, $_SESSION['reference'])) {
-            page('Testbetalning verifierad', '<p class="notice">Stripe bekräftar att testbetalningen på 248,75 kr är genomförd. Ingen riktig debitering har skett.</p><p>Det här är ett isolerat test. Ingen produktionsrapport har låsts upp.</p><a href="/betalning-test/">Tillbaka till testkassan</a>');
+            page('Testbetalning verifierad', '<p class="notice">Stripe bekräftar att testbetalningen på 1 248,75 kr är genomförd. Ingen riktig debitering har skett.</p><p>Det här är ett isolerat test. Ingen produktionsrapport har låsts upp.</p><a href="/betalning-test/">Tillbaka till testkassan</a>');
         }
         page('Betalningen är inte genomförd', '<p>Ingen export låses upp vid obetald eller ofullständig session.</p><a href="/betalning-test/">Tillbaka till testkassan</a>', 409);
     } catch (Throwable $e) {
@@ -74,7 +74,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'check
     try {
         $checkout = wt_stripe_request($key, 'POST', '/v1/checkout/sessions', [
             'mode'=>'payment','payment_method_types'=>['card'],
-            'line_items'=>[['quantity'=>1,'price_data'=>['currency'=>'sek','unit_amount'=>24875,'product_data'=>['name'=>'WorkTasker Årsredovisning – TEST']]]],
+            'line_items'=>[['quantity'=>1,'price_data'=>['currency'=>'sek','unit_amount'=>124875,'product_data'=>['name'=>'WorkTasker Årsredovisning – TEST']]]],
             'client_reference_id'=>$reference,
             'success_url'=>WT_TEST_URL.'?session_id={CHECKOUT_SESSION_ID}',
             'cancel_url'=>WT_TEST_URL,
@@ -91,4 +91,4 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'check
         page('Testkassan gick inte att starta', '<p>Kontrollera Stripe-testkonfigurationen.</p><a href="/betalning-test/">Försök igen</a>', 502);
     }
 }
-page('Testa betalning', '<p class="notice">Testläge – inga riktiga pengar. Använd aldrig riktiga kortuppgifter här.</p><p>Årsredovisning: <strong>199 kr exkl. moms</strong><br>Totalt inklusive moms: <strong>248,75 kr</strong></p><form method="post">'.$csrf.'<input type="hidden" name="action" value="checkout"><button>Öppna Stripe testkassa</button></form><p><a href="/priser/">Tillbaka till prissidan</a></p>');
+page('Testa betalning', '<p class="notice">Testläge – inga riktiga pengar. Använd aldrig riktiga kortuppgifter här.</p><p>Årsredovisning: <strong>999 kr exkl. moms</strong><br>Totalt inklusive moms: <strong>1 248,75 kr</strong></p><form method="post">'.$csrf.'<input type="hidden" name="action" value="checkout"><button>Öppna Stripe testkassa</button></form><p><a href="/priser/">Tillbaka till prissidan</a></p>');

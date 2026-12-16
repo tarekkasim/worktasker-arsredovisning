@@ -1,7 +1,8 @@
 <?php
 declare(strict_types=1);
 // Server-side order state. No accounts, report contents or card data are stored here.
-const WT_ORDER_AMOUNT = 24875;
+const WT_ORDER_AMOUNT = 124875;
+const WT_LEGACY_ORDER_AMOUNT = 24875;
 const WT_ORDER_CURRENCY = 'sek';
 const WT_ORDER_ORIGIN = 'https://arsredovisning.worktasker.se';
 
@@ -24,12 +25,24 @@ function wt_order_db(string $path): PDO {
       id TEXT PRIMARY KEY, token_hash TEXT NOT NULL, report_hash TEXT NOT NULL,
       mode TEXT NOT NULL, status TEXT NOT NULL, created_at INTEGER NOT NULL,
       updated_at INTEGER NOT NULL, session_id TEXT UNIQUE, payment_intent TEXT UNIQUE,
-      receipt_url TEXT, UNIQUE(token_hash, report_hash, mode)
+      receipt_url TEXT, amount INTEGER NOT NULL DEFAULT 124875, UNIQUE(token_hash, report_hash, mode)
     )');
     $db->exec('CREATE TABLE IF NOT EXISTS events (
       id TEXT PRIMARY KEY, received_at INTEGER NOT NULL
     )');
+    // Existing orders retain the agreed price; all new orders store the current price explicitly.
+    $db->exec('BEGIN IMMEDIATE');
+    try {
+        $columns = array_column($db->query('PRAGMA table_info(orders)')->fetchAll(PDO::FETCH_ASSOC), 'name');
+        if (!in_array('amount', $columns, true)) $db->exec('ALTER TABLE orders ADD COLUMN amount INTEGER NOT NULL DEFAULT 24875');
+        $db->exec('COMMIT');
+    } catch (Throwable $e) { $db->exec('ROLLBACK'); throw $e; }
     return $db;
+}
+function wt_order_amount(array $o): int {
+    $amount = (int)($o['amount'] ?? 0);
+    if (!in_array($amount, [WT_ORDER_AMOUNT, WT_LEGACY_ORDER_AMOUNT], true)) throw new RuntimeException('Invalid order amount');
+    return $amount;
 }
 function wt_order_by(PDO $db, string $field, string $value): ?array {
     if (!in_array($field, ['id','session_id','payment_intent'], true)) throw new InvalidArgumentException('Invalid field');
@@ -41,8 +54,8 @@ function wt_order_by(PDO $db, string $field, string $value): ?array {
 function wt_order_get_or_create(PDO $db, string $token, string $report, string $mode): array {
     if (!wt_order_hex($token,64) || !wt_order_hex($report,64) || !in_array($mode,['test','live'],true)) throw new InvalidArgumentException('Invalid order');
     $now=time(); $tokenHash=hash('sha256',$token); $id=bin2hex(random_bytes(16));
-    $q=$db->prepare('INSERT OR IGNORE INTO orders(id,token_hash,report_hash,mode,status,created_at,updated_at) VALUES(?,?,?,?,?,?,?)');
-    $q->execute([$id,$tokenHash,$report,$mode,'pending',$now,$now]);
+    $q=$db->prepare('INSERT OR IGNORE INTO orders(id,token_hash,report_hash,mode,status,created_at,updated_at,amount) VALUES(?,?,?,?,?,?,?,?)');
+    $q->execute([$id,$tokenHash,$report,$mode,'pending',$now,$now,WT_ORDER_AMOUNT]);
     $q=$db->prepare('SELECT * FROM orders WHERE token_hash=? AND report_hash=? AND mode=?');
     $q->execute([$tokenHash,$report,$mode]);
     $o=$q->fetch(PDO::FETCH_ASSOC);
@@ -79,7 +92,7 @@ function wt_order_matches(array $s, array $o, string $mode): bool {
       && ($s['metadata']['order_id']??null)===$o['id']
       && ($s['metadata']['report_hash']??null)===$o['report_hash']
       && ($s['livemode']??null)===($mode==='live') && ($s['mode']??null)==='payment'
-      && ($s['amount_total']??null)===WT_ORDER_AMOUNT && ($s['currency']??null)===WT_ORDER_CURRENCY;
+      && ($s['amount_total']??null)===wt_order_amount($o) && ($s['currency']??null)===WT_ORDER_CURRENCY;
 }
 function wt_order_receipt(mixed $url): ?string {
     return is_string($url) && parse_url($url,PHP_URL_SCHEME)==='https'
@@ -94,10 +107,10 @@ function wt_order_evaluate(array $s, array $o, string $mode): array {
     // Fail closed on missing expanded charge, disputes, partial refunds, or wrong amounts.
     if (!is_array($p)||!is_array($c)||!is_string($p['id']??null)||!str_starts_with($p['id'],'pi_')
       || ($p['status']??null)!=='succeeded'||($p['livemode']??null)!==($mode==='live')
-      || ($p['currency']??null)!==WT_ORDER_CURRENCY||($p['amount_received']??null)!==WT_ORDER_AMOUNT
+      || ($p['currency']??null)!==WT_ORDER_CURRENCY||($p['amount_received']??null)!==wt_order_amount($o)
       || ($c['payment_intent']??null)!==$p['id']||($c['paid']??null)!==true
       || ($c['livemode']??null)!==($mode==='live')||($c['currency']??null)!==WT_ORDER_CURRENCY
-      || ($c['amount']??null)!==WT_ORDER_AMOUNT||!is_int($c['amount_refunded']??null)
+      || ($c['amount']??null)!==wt_order_amount($o)||!is_int($c['amount_refunded']??null)
       || !is_bool($c['disputed']??null)||!is_bool($c['refunded']??null)) throw new RuntimeException('Charge verification incomplete');
     $status=($c['amount_refunded']>0||$c['refunded']||$c['disputed'])?'revoked':'paid';
     return ['status'=>$status,'intent'=>$p['id'],'receipt'=>wt_order_receipt($c['receipt_url']??null)];
@@ -119,10 +132,13 @@ function wt_order_checkout(PDO $db,array $o,string $key,string $mode): array {
         $s=wt_order_stripe($key,$mode,'GET','/v1/checkout/sessions/'.$o['session_id'],['expand'=>['payment_intent.latest_charge']]);
         $o=wt_order_apply($db,$o,$s,$mode);
         if ($o['status']!=='pending') return ['status'=>$o['status'],'order_id'=>$o['id'],'url'=>null];
-    } else {
+    }
+    // Never reopen a pending checkout at an obsolete price. The client can create a new order.
+    if (wt_order_amount($o) !== WT_ORDER_AMOUNT) return ['status'=>'expired','order_id'=>$o['id'],'url'=>null];
+    if ($o['session_id']===null) {
         $s=wt_order_stripe($key,$mode,'POST','/v1/checkout/sessions',[
           'mode'=>'payment','payment_method_types'=>['card'],
-          'line_items'=>[['quantity'=>1,'price_data'=>['currency'=>WT_ORDER_CURRENCY,'unit_amount'=>WT_ORDER_AMOUNT,'product_data'=>['name'=>'WorkTasker Årsredovisning'.($mode==='test'?' – TEST':'')]]]],
+          'line_items'=>[['quantity'=>1,'price_data'=>['currency'=>WT_ORDER_CURRENCY,'unit_amount'=>wt_order_amount($o),'product_data'=>['name'=>'WorkTasker Årsredovisning'.($mode==='test'?' – TEST':'')]]]],
           'client_reference_id'=>$o['id'],'metadata'=>['order_id'=>$o['id'],'report_hash'=>$o['report_hash']],
           'payment_intent_data'=>['metadata'=>['order_id'=>$o['id']]],
           'success_url'=>WT_ORDER_ORIGIN.($mode==='test'?'/betalning-preview/':'/').'?worktasker_payment=success#/',
