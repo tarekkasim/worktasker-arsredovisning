@@ -123,7 +123,7 @@ describe("WorkTasker annual report in a subdirectory", () => {
     cy.contains("button", "Färdigställ inför årsstämma").click();
     cy.contains("Steg 5/5", { timeout: 30000 }).should("be.visible");
     cy.get('[data-testid="signed-pdf-input"]').selectFile({
-      contents: Cypress.Buffer.from("not a PDF"), fileName: "fel.pdf", mimeType: "application/pdf"
+      contents: Cypress.Buffer.from("this is not a PDF"), fileName: "fel.pdf", mimeType: "application/pdf"
     }, { force: true });
     cy.contains("Filen ser inte ut som en komplett PDF.").should("be.visible");
     cy.get('[data-testid="signed-pdf-input"]').selectFile("cypress/downloads/worktasker-synthetic-direct.pdf", { force: true });
