@@ -31,8 +31,8 @@ const props = defineProps<{
 
 // Keep invitations in this wizard only, separate from saved report data.
 const invitations = ref({ link: "", people: [] as { name: string; email: string }[] });
-watch(() => props.arsredovisning, (report) => {
-  const people = report.redovisningsinformation.underskrifter.map(person => ({
+watch(() => JSON.stringify([props.arsredovisning.id, props.arsredovisning.redovisningsinformation.underskrifter.map(person => [person.tilltalsnamn, person.efternamn])]), () => {
+  const people = props.arsredovisning.redovisningsinformation.underskrifter.map(person => ({
     name: [person.tilltalsnamn, person.efternamn].filter(Boolean).join(" "),
     email: "",
   }));
@@ -51,6 +51,50 @@ const hasDownloadedPdf = ref<boolean>(false);
 
 const numSteps = 5;
 const currentStep = ref<"reminder" | "gredorValidation" | "downloadGredor" | "downloadReport" | "finish">("reminder");
+
+
+ // Remember only the current report version and wizard step in this tab.
+ // No signed PDF, invitation URL or email address is written to storage.
+const signingResumeKey = "WorkTaskerFreeSigningV1:" + location.pathname;
+async function signingVersion() {
+  const snapshot = { ...props.arsredovisning, gredorState: undefined };
+  const bytes = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(JSON.stringify(snapshot)));
+  return Array.from(new Uint8Array(bytes), value => value.toString(16).padStart(2, "0")).join("");
+}
+async function rememberSigning() {
+  try {
+    const version = await signingVersion();
+    if (currentStep.value === "finish") sessionStorage.setItem(signingResumeKey, version);
+  } catch {
+    // The signing workflow still works if browser storage is unavailable.
+  }
+}
+function clearSigningResume() {
+  try { sessionStorage.removeItem(signingResumeKey); } catch { /* optional storage */ }
+}
+async function resumeSigning() {
+  try {
+    const remembered = sessionStorage.getItem(signingResumeKey);
+    if (!remembered) return;
+    if (remembered !== await signingVersion()) {
+      clearSigningResume();
+      return;
+    }
+    if (currentStep.value !== "reminder") return;
+    hasDownloadedGredorfardig.value = true;
+    hasDownloadedPdf.value = true;
+    currentStep.value = "finish";
+  } catch { /* optional storage */ }
+}
+function goToSigning() {
+  currentStep.value = "finish";
+  void rememberSigning();
+}
+function leaveSigning() {
+  clearSigningResume();
+  props.modal?.hide();
+}
+onMounted(() => { void resumeSigning(); });
 
 // Generering av iXBRL - sker i bakgrunden
 const renderMain = ref<ComponentExposed<typeof RenderMain>>();
@@ -128,7 +172,7 @@ onBeforeUnmount(() => {
     :num-steps="numSteps"
     class="limit-width"
     @go-to-previous-step="currentStep = 'downloadGredor'"
-    @go-to-next-step="currentStep = 'finish'"
+    @go-to-next-step="goToSigning"
   />
   <FinalizeFinish
     v-if="currentStep === 'finish'"
@@ -137,8 +181,8 @@ onBeforeUnmount(() => {
     :ixbrl="ixbrl"
     :num-steps="numSteps"
     class="limit-width"
-    @go-to-previous-step="currentStep = 'downloadReport'"
-    @go-to-next-step="modal?.hide()"
+    @go-to-previous-step="clearSigningResume(); currentStep = 'downloadReport'"
+    @go-to-next-step="leaveSigning"
   />
 </template>
 
