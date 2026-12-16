@@ -5,6 +5,7 @@ on:
   pull_request:
     paths:
       - 'server/stripe-orders/**'
+      - 'server/scb-lookup/**'
       - 'src/**'
       - 'types/env.d.ts'
       - 'public/config.js'
@@ -30,6 +31,9 @@ jobs:
           php -l server/stripe-test/index.php
           php -l server/stripe-test/payment.php
           php server/stripe-test/test.php
+          php -l server/scb-lookup/index.php
+          php -l server/scb-lookup/lib.php
+          php server/scb-lookup/test.php
       - uses: actions/setup-node@v4
         with:
           node-version: '24'
@@ -43,6 +47,8 @@ jobs:
           printf '%s\n' 'window.config = { VITE_ENV_NAME:"Betaltest", VITE_TEST_MODE:"false", VITE_GREDOR_BACKEND_BASEURL:"/offline-api", VITE_WORKTASKER_PAID_EXPORT:"true", VITE_WORKTASKER_ORDER_MODE:"test" };' > dist/config.js
           printf '%s\n' 'User-agent: *' 'Disallow: /' > dist/robots.txt
           printf '%s\n' 'Header set X-Robots-Tag "noindex, nofollow"' > dist/.htaccess
+          mkdir -p dist/scb-lookup
+          cp server/scb-lookup/{index.php,lib.php} dist/scb-lookup/
           (cd dist && zip -qr ../worktasker-order-stage.zip .)
           sha256sum worktasker-order-stage.zip > worktasker-order-stage.sha256
       - name: Synthetic browser regression (no live payments)

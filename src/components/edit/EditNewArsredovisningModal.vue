@@ -51,6 +51,50 @@ const sieMessages = ref<string[]>([]);
 const currentStep = ref<"sie-import" | "foretagsuppgifter">("sie-import");
 const orgnrValidationStatus = ref<OrgnrValidationStatus>("awaiting_input");
 const busy = ref<boolean>(false);
+const lookupBusy = ref(false);
+const lookupMessage = ref("");
+const lookupName = ref("");
+const lookupNumber = ref("");
+const normalizedOrg = () => arsredovisning.value.foretagsinformation.organisationsnummer.replace(/-/g,"");
+watch(normalizedOrg, (number) => {
+  if (lookupNumber.value && lookupNumber.value !== number) {
+    if (arsredovisning.value.foretagsinformation.foretagsnamn === lookupName.value)
+      arsredovisning.value.foretagsinformation.foretagsnamn = "";
+    lookupName.value = "";
+    lookupNumber.value = "";
+    lookupMessage.value = "";
+  }
+});
+async function lookupCompany() {
+  if (lookupBusy.value || orgnrValidationStatus.value !== "ok") return;
+  const number = normalizedOrg();
+  lookupBusy.value = true;
+  lookupMessage.value = "";
+  try {
+    const response = await fetch(new URL("scb-lookup/", window.location.href), {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ orgnr: number }), cache: "no-store",
+      credentials: "same-origin", signal: AbortSignal.timeout(10000),
+    });
+    if (number !== normalizedOrg()) return;
+    if (response.status === 404) {
+      lookupMessage.value = "Företaget hittades inte hos SCB. Ange företagsnamnet manuellt.";
+      return;
+    }
+    if (!response.ok) throw new Error("lookup");
+    const result = await response.json() as { namn?: unknown };
+    if (typeof result.namn !== "string" || !result.namn.trim() || result.namn.length>512)
+      throw new Error("lookup");
+    if (number !== normalizedOrg()) return;
+    lookupName.value = result.namn;
+    lookupNumber.value = number;
+    lookupMessage.value = "Företagsnamn hämtat från SCB. Kontrollera att det stämmer.";
+    if (!arsredovisning.value.foretagsinformation.foretagsnamn)
+      arsredovisning.value.foretagsinformation.foretagsnamn = result.namn;
+  } catch {
+    lookupMessage.value = "SCB-uppslagning är tillfälligt otillgänglig. Du kan fortsätta manuellt.";
+  } finally { lookupBusy.value = false; }
+}
 
 const { showMessageModal } = useModalStore();
 /**
@@ -244,6 +288,11 @@ watch(sieFile, () => {
             (validationStatus) => (orgnrValidationStatus = validationStatus)
           "
         />
+        <button type="button" class="btn btn-outline-primary mt-3" :disabled="busy || lookupBusy || orgnrValidationStatus !== 'ok'" @click="lookupCompany">
+          {{ lookupBusy ? "Hämtar företagsnamn…" : "Hämta företagsnamn från SCB" }}
+        </button>
+        <p v-if="lookupMessage" role="status" class="small mt-2 mb-1">{{ lookupMessage }}</p>
+        <p v-if="lookupName" class="fw-semibold mt-2 mb-1">{{ lookupName }}</p>
         <p class="manual-hint">Efter <strong>Skapa</strong> kan du kontrollera företagsnamn och räkenskapsår under <strong>Grunduppgifter</strong>.</p>
       </template>
     </div>
@@ -265,12 +314,12 @@ watch(sieFile, () => {
     <CommonWizardButtons
       v-else
       :next-button-disabled="
-        busy ||
+        busy || lookupBusy ||
         (orgnrValidationStatus !== 'ok' &&
           orgnrValidationStatus !== 'likely_not_aktiebolag')
       "
       :next-button-text="busy ? 'Skapar årsredovisning…' : 'Skapa'"
-      :previous-button-disabled="busy"
+      :previous-button-disabled="busy || lookupBusy"
       @go-to-previous-step="currentStep = 'sie-import'"
       @go-to-next-step="createArsredovisning"
     />

@@ -392,3 +392,22 @@ describe("Manual report with no business activity", () => {
     cy.get(".arsredovisning-content table").contains("h2", "Resultaträkning").should("exist");
   });
 });
+
+describe("SCB company lookup", () => {
+  it("uses only the selected organization number and fills the company name", () => {
+    cy.intercept("POST", "/betalning-preview/scb-lookup/", req => {
+      expect(req.body).to.deep.equal({orgnr:"5560000001"});
+      req.reply({statusCode:200, body:{namn:"SCB Syntetisk Testkund AB"}});
+    }).as("scbLookup");
+    cy.visit("/betalning-preview/");
+    cy.contains("button","Skapa årsredovisning",{timeout:30000}).click();
+    cy.contains("button","Fyll i själv").click();
+    cy.get('[data-testid="new-arsredovisning-modal-orgnr"] input, input[data-testid="new-arsredovisning-modal-orgnr"]').first().type("556000-0001");
+    cy.contains("button","Hämta företagsnamn från SCB").should("be.enabled").click();
+    cy.wait("@scbLookup");
+    cy.contains("Företagsnamn hämtat från SCB").should("be.visible");
+    cy.contains("SCB Syntetisk Testkund AB").should("be.visible");
+    cy.contains(".modal.show button",/^Skapa$/).click();
+    cy.get("#foretagsnamn").should("have.value","SCB Syntetisk Testkund AB");
+  });
+});
