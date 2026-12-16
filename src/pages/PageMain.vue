@@ -8,6 +8,8 @@
 import RenderMain from "@/components/render/RenderMain.vue";
 import EditMain from "@/components/edit/EditMain.vue";
 import ToolsFinish from "@/components/tools/ToolsFinish.vue";
+import IntegratedSigning from "@/components/tools/finish/finalize/steps/IntegratedSigning.vue";
+import { integratedSigningEnabled } from "@/util/worktaskerSigning.ts";
 import {
   useGredorHighPerformanceStorage,
   useGredorStorage,
@@ -66,7 +68,10 @@ const firstVisit = useGredorStorage(
 
 // Keep navigation local to this tab. Stripe returns go straight to the order.
 const paymentReturn = new URLSearchParams(location.search).get("worktasker_payment");
-const showFirstLaunchScreen = ref(!["success", "cancel"].includes(paymentReturn ?? ""));
+const signingQuery = new URLSearchParams(location.search);
+const signingReturn = integratedSigningEnabled() && ["success","fail"].includes(signingQuery.get("worktasker_signing") ?? "");
+const signingReturnJob = signingQuery.get("supplier_job_uuidz") ?? "";
+const showFirstLaunchScreen = ref(!signingReturn && !["success", "cancel"].includes(paymentReturn ?? ""));
 const mobilePreview = ref(false);
 function goHome() {
   if (location.pathname.endsWith("/verktyg.html")) {
@@ -164,6 +169,7 @@ function endTour() {
       </AppHeader>
     </template>
 
+    <IntegratedSigning v-if="signingReturn" :arsredovisning="arsredovisning" :return-job="signingReturnJob" :return-failed="signingQuery.get('worktasker_signing') === 'fail'" />
     <div
       ref="main"
       :class="{ 'mobile-preview': mobilePreview }"

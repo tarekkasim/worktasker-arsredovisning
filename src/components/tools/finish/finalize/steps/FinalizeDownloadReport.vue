@@ -2,6 +2,8 @@
 import { ref } from "vue";
 import { downloadAnnualPdf } from "@/util/annualPdf.ts";
 import SigningOptions from "./SigningOptions.vue";
+import IntegratedSigning from "./IntegratedSigning.vue";
+import { integratedSigningEnabled } from "@/util/worktaskerSigning.ts";
 /**
  * En komponent för att ladda ner den färdigställda årsredovisningen som PDF
  * eller skriva ut den.
@@ -89,7 +91,8 @@ async function exportUnsignedPdf() {
         <summary>Vill du skriva ut på papper?</summary>
         Välj <strong>Skriv ut / PDF</strong> och sedan din skrivare. Avmarkera <strong>Sidhuvud och sidfot</strong> under fler inställningar för att undvika webbadress och utskriftsdatum.
       </details>
-      <SigningOptions />
+      <IntegratedSigning v-if="integratedSigningEnabled()" :arsredovisning="arsredovisning" :ixbrl="ixbrl" />
+      <SigningOptions :integrated="integratedSigningEnabled()" />
     </div>
 
     <CommonWizardButtons

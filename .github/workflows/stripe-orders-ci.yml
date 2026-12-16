@@ -6,6 +6,7 @@ on:
     paths:
       - 'server/stripe-orders/**'
       - 'server/scb-lookup/**'
+      - 'server/tellustalk-signing/**'
       - 'src/**'
       - 'types/env.d.ts'
       - 'public/config.js'
@@ -34,6 +35,9 @@ jobs:
           php -l server/scb-lookup/index.php
           php -l server/scb-lookup/lib.php
           php server/scb-lookup/test.php
+          php -l server/tellustalk-signing/index.php
+          php -l server/tellustalk-signing/lib.php
+          php server/tellustalk-signing/test.php
       - uses: actions/setup-node@v4
         with:
           node-version: '24'

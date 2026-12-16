@@ -303,3 +303,17 @@ export async function restoreWorkTaskerPaymentReference(
   writeOrder(ref.report_hash, { token: ref.token, orderId: ref.order_id });
   localStorage.setItem(subjectKey, ref.report_hash);
 }
+
+/** Signing uses the same browser-local entitlement as export; only the backend can authorize a job. */
+export async function workTaskerSigningAccess(report: Arsredovisning) {
+  const hash = await paymentIdentity(report);
+  const local = readOrder(hash);
+  if (!local.orderId) throw new Error("Betala årsredovisningen innan du signerar.");
+  const mode = workTaskerPaymentMode();
+  const testAccess = mode === "test"
+    ? sessionStorage.getItem("WorkTaskerOrderTestAccess") || await paymentDialog("Ange WorkTaskers interna testkod.", "Fortsätt", true)
+    : "";
+  if (mode === "test" && !testAccess) throw new Error("Testkod saknas.");
+  if (testAccess) sessionStorage.setItem("WorkTaskerOrderTestAccess", testAccess);
+  return { mode, token: local.token, report_hash: hash, order_id: local.orderId, ...(testAccess ? {test_access:testAccess} : {}) };
+}

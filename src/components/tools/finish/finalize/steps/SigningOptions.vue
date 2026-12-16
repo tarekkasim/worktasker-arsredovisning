@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, inject, ref, type Ref } from "vue";
 
+defineProps<{ integrated?: boolean }>();
 interface Person { name: string; email: string }
 const draft = inject<Ref<{ link: string; people: Person[] }>>("worktasker-invitations")!;
 const copied = ref<number | null>(null);
@@ -54,13 +55,13 @@ function clearDraft() {
 
 <template>
   <section class="signing my-3" aria-label="Elektronisk underskrift">
-    <h5 class="fw-bold">Signera PDF med BankID</h5>
+    <h5 class="fw-bold">{{ integrated ? "Manuell signering och flera underskrifter" : "Signera PDF med BankID" }}</h5>
     <p>Kontrollera den sparade PDF-filen först. Välj sedan hur många som ska skriva under.</p>
     <div class="d-flex flex-wrap gap-2">
-      <a class="btn btn-primary" href="https://elektronisksignering.se/signera-direkt/" target="_blank" rel="noopener noreferrer">Signera själv ↗</a>
+      <a class="btn btn-outline-primary" href="https://elektronisksignering.se/signera-direkt/" target="_blank" rel="noopener noreferrer">Signera själv ↗</a>
       <a class="btn btn-outline-primary" href="https://min.ebox.nu/v2.htm" target="_blank" rel="noopener noreferrer">Öppna Min eBox ↗</a>
     </div>
-    <p class="small mt-2">TellusTalks kostnadsfria tjänst öppnas i en ny flik. Du laddar själv upp PDF-filen där. WorkTasker skickar inga filer automatiskt.</p>
+    <p class="small mt-2">De manuella alternativen öppnas i en ny flik. Du laddar själv upp PDF-filen där.</p>
     <details class="bg-white rounded p-3 mb-2" @input="resetStatus">
       <summary class="fw-bold">Bjud in fler att skriva under</summary>
       <h6 class="fw-bold mt-3">1. Skapa en privat länk</h6>
