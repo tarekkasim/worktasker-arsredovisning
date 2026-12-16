@@ -1,10 +1,18 @@
 <script setup lang="ts">
 import { computed, inject, ref, type Ref } from "vue";
+import SignedPdfReturn from "./SignedPdfReturn.vue";
 
 interface Person { name: string; email: string }
 const draft = inject<Ref<{ link: string; people: Person[] }>>("worktasker-invitations")!;
 const copied = ref<number | null>(null);
 const failed = ref(false);
+defineProps<{ expectedNames: string[] }>();
+const multiGuide = ref<HTMLDetailsElement>();
+const opened = ref<"single" | "multi" | null>(null);
+function startSigning(mode: "single" | "multi") {
+  opened.value = mode;
+  if (mode === "multi" && multiGuide.value) multiGuide.value.open = true;
+}
 
 function validLink(value: string) {
   if (!/^https:\/\/min\.ebox\.nu\/[^\s\\]+$/i.test(value)) return false;
@@ -54,17 +62,41 @@ function clearDraft() {
 
 <template>
   <section class="signing my-3" aria-label="Elektronisk underskrift">
-    <h5 class="fw-bold">Signera PDF med BankID</h5>
-    <p>Kontrollera den sparade PDF-filen först. Välj sedan hur många som ska skriva under.</p>
-    <div class="d-flex flex-wrap gap-2">
-      <a class="btn btn-primary" href="https://elektronisksignering.se/signera-direkt/" target="_blank" rel="noopener noreferrer">Signera själv ↗</a>
-      <a class="btn btn-outline-primary" href="https://min.ebox.nu/v2.htm" target="_blank" rel="noopener noreferrer">Öppna Min eBox ↗</a>
+    <div class="signing-heading">
+      <span class="signing-icon"><i class="bi bi-shield-check" aria-hidden="true"></i></span>
+      <div>
+        <h5 class="fw-bold mb-1">Signera med BankID</h5>
+        <p class="small mb-0">Kostnadsfri signering via TellusTalk</p>
+      </div>
     </div>
-    <p class="small mt-2">TellusTalks kostnadsfria tjänst öppnas i en ny flik. Du laddar själv upp PDF-filen där. WorkTasker skickar inga filer automatiskt.</p>
-    <details class="bg-white rounded p-3 mb-2" @input="resetStatus">
+    <p class="mt-3 mb-2">Ladda upp den färdiga, granskade årsredovisningen hos signeringstjänsten.</p>
+    <div v-if="expectedNames.length" class="expected mb-3">
+      <strong>Förväntade undertecknare ({{ expectedNames.length }})</strong>
+      <ul class="mb-0 mt-1">
+        <li v-for="(name, index) in expectedNames" :key="index">{{ name }}</li>
+      </ul>
+    </div>
+    <div class="signing-choices">
+      <div class="signing-choice">
+        <strong>En undertecknare</strong>
+        <p class="small mb-2">Ladda upp PDF (max 10 MB) och signera direkt med BankID.</p>
+        <a class="btn w-100" :class="expectedNames.length > 1 ? 'btn-outline-primary' : 'btn-primary'" href="https://elektronisksignering.se/signera-direkt/" target="_blank" rel="noopener noreferrer" @click="startSigning('single')">Signera själv <i class="bi bi-box-arrow-up-right" aria-hidden="true"></i></a>
+      </div>
+      <div class="signing-choice">
+        <strong>Flera undertecknare</strong>
+        <p class="small mb-2">Skapa en länk och bjud in alla som ska signera samma PDF.</p>
+        <a class="btn w-100" :class="expectedNames.length > 1 ? 'btn-primary' : 'btn-outline-primary'" href="https://min.ebox.nu/v2.htm" target="_blank" rel="noopener noreferrer" @click="startSigning('multi')">Öppna Min eBox <i class="bi bi-box-arrow-up-right" aria-hidden="true"></i></a>
+      </div>
+    </div>
+    <p class="return-hint mt-3 mb-3" role="status">
+      <i class="bi bi-arrow-return-left" aria-hidden="true"></i>
+      <span v-if="opened">Signeringstjänsten öppnas separat. När du har laddat ner filen, stäng den andra fliken eller växla tillbaka hit.</span>
+      <span v-else>Vi håller den här fliken öppen. Växla tillbaka hit när du har signerat och hämtat PDF-filen.</span>
+    </p>
+    <details ref="multiGuide" class="bg-white rounded p-3 mb-2" @input="resetStatus">
       <summary class="fw-bold">Bjud in fler att skriva under</summary>
       <h6 class="fw-bold mt-3">1. Skapa en privat länk</h6>
-      <p>Välj <strong>Öppna Min eBox</strong> ovan och logga in med BankID. Skapa ett meddelande, bifoga den sparade årsredovisningen och tillåt signering. Kopiera delningslänken och gå tillbaka till den här fliken.</p>
+      <p>Välj <strong>Öppna Min eBox</strong> ovan och logga in med BankID. Skapa ett meddelande, bifoga den sparade årsredovisningen och tillåt signering. Kopiera delningslänken och gå tillbaka till den här fliken. Kontrollera filstorleksgränsen i Min eBox.</p>
       <label class="d-block fw-bold">Klistra in delningslänken
         <input v-model.trim="draft.link" type="url" autocomplete="off" spellcheck="false" class="form-control mt-1" placeholder="https://min.ebox.nu/…" />
       </label>
@@ -98,7 +130,7 @@ function clearDraft() {
       <p class="small">Dela bara länken med de personer som ska skriva under. WorkTasker sparar inte länken eller adresserna i årsredovisningen.</p>
       <button type="button" class="btn btn-sm btn-outline-secondary" @click="clearDraft">Rensa länk och adresser</button>
       <h6 class="fw-bold mt-3">3. Spara den signerade filen</h6>
-      <p class="mb-0">Gå tillbaka till Min eBox. Kontrollera att alla har skrivit under och ladda ner originalet under <strong>Signed File</strong>.</p>
+      <p class="mb-0">Gå tillbaka till Min eBox. Kontrollera att alla har skrivit under och ladda ner originalet under <strong>Signed File</strong> (signerad fil). Du som skapade meddelandet behöver också ha signerat för att kunna ladda ner filen.</p>
     </details>
     <details>
       <summary class="fw-bold">Så här gör du</summary>
@@ -109,6 +141,7 @@ function clearDraft() {
       </ol>
       <a class="small" href="https://elektronisksignering.se/signera-flera/" target="_blank" rel="noopener noreferrer">Guide och frågor om signering ↗</a>
     </details>
+    <SignedPdfReturn :expected-names="expectedNames" />
   </section>
 </template>
 
@@ -120,5 +153,13 @@ function clearDraft() {
   border: 1px solid #d5e2ef;
   border-radius: 0.875rem;
 }
-.signing .btn { flex: 1 1 9rem; }
+.signing-heading { display:flex; align-items:center; gap:.75rem; }
+.signing-icon { width:2.75rem; height:2.75rem; flex:none; display:grid; place-items:center; border-radius:.75rem; background:#e1f3eb; color:#14664e; font-size:1.5rem; }
+.expected { padding:.65rem .85rem; background:#fff; border:1px solid #d5e2ef; border-radius:.6rem; overflow-wrap:anywhere; }
+.signing-choices { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%, 14rem),1fr)); gap:.65rem; }
+.signing-choice { display:flex; flex-direction:column; padding:.85rem; background:white; border:1px solid #d5e2ef; border-radius:.7rem; }
+.signing-choice p { flex:1; }
+.signing-choice .btn { min-height:44px; margin-top:.4rem; }
+.return-hint { display:flex; gap:.55rem; background:#e6eef7; border-radius:.6rem; padding:.7rem; font-size:.9rem; }
+.signing .btn { white-space:normal; }
 </style>
