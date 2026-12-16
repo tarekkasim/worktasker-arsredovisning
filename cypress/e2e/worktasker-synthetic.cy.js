@@ -122,6 +122,14 @@ describe("WorkTasker annual report in a subdirectory", () => {
     cy.get('[aria-label="Close"]').filter(":visible").click();
     cy.contains("button", "Färdigställ inför årsstämma").click();
     cy.contains("Steg 5/5", { timeout: 30000 }).should("be.visible");
+    cy.contains("a", "Signera själv").then(link => {
+      link[0].addEventListener("click", e => e.preventDefault(), { once: true });
+    }).click();
+    cy.window().then(win => {
+      win.dispatchEvent(new Event("blur"));
+      win.dispatchEvent(new Event("focus"));
+    });
+    cy.contains("Välkommen tillbaka!").should("be.visible");
     cy.get('[data-testid="signed-pdf-input"]').selectFile({
       contents: Cypress.Buffer.from("this is not a PDF"), fileName: "fel.pdf", mimeType: "application/pdf"
     }, { force: true });
@@ -129,6 +137,8 @@ describe("WorkTasker annual report in a subdirectory", () => {
     cy.get('[data-testid="signed-pdf-input"]').selectFile("cypress/downloads/worktasker-synthetic-direct.pdf", { force: true });
     cy.contains("PDF mottagen").should("be.visible");
     cy.contains("inte som en verifierad underskrift").should("be.visible");
+    cy.contains("Integriteten kunde inte styrkas", {timeout: 30000}).should("be.visible");
+    cy.contains("Certifikat och identitet behöver kontrolleras separat").should("be.visible");
     cy.get("#worktasker-manual-signature-check").should("not.be.checked");
     cy.get("#worktasker-manual-signature-check").check();
     cy.contains("WorkTasker har inte verifierat signaturerna automatiskt.").should("be.visible");
@@ -427,5 +437,25 @@ describe("SCB company lookup", () => {
     cy.contains("SCB Syntetisk Testkund AB").should("be.visible");
     cy.contains(".modal.show button",/^Skapa$/).click();
     cy.get("#foretagsnamn").should("have.value","SCB Syntetisk Testkund AB");
+  });
+});
+
+
+describe("Published signing wizard lifecycle", () => {
+  it("opens a fresh report after load, closes and reopens without losing the app", () => {
+    cy.visit("/betalning-preview/");
+    cy.contains("button", "Visa exempel", {timeout:30000}).click();
+    cy.get("#renderer").contains("Exempelbolaget AB", {timeout:30000}).should("exist");
+    for (let i=0; i<3; i++) {
+      cy.contains("button", "Färdigställ inför årsstämma").click();
+      cy.contains("Steg 1/5", {timeout:30000}).should("be.visible");
+      cy.contains("button", "Nästa").should("be.enabled").click();
+      cy.contains("Steg 2/5", {timeout:30000}).should("be.visible");
+      cy.contains("button", "Tillbaka").click();
+      cy.contains("Steg 1/5", {timeout:30000}).should("be.visible");
+      cy.get('[aria-label="Close"]').filter(":visible").click();
+      cy.get(".modal.show").should("not.exist");
+      cy.get("#app").contains("Färdigställ inför årsstämma").should("be.visible");
+    }
   });
 });

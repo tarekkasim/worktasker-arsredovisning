@@ -6,6 +6,9 @@ on:
     paths:
       - 'server/stripe-orders/**'
       - 'server/scb-lookup/**'
+      - 'server/signing-verify/**'
+      - 'package.json'
+      - 'package-lock.json'
       - 'src/**'
       - 'types/env.d.ts'
       - 'public/config.js'
@@ -34,6 +37,11 @@ jobs:
           php -l server/scb-lookup/index.php
           php -l server/scb-lookup/lib.php
           php server/scb-lookup/test.php
+      - name: Offline signing integrity tests (synthetic only)
+        run: |
+          python3 -m venv "$RUNNER_TEMP/signing-venv"
+          "$RUNNER_TEMP/signing-venv/bin/pip" install pypdf==6.21.4
+          "$RUNNER_TEMP/signing-venv/bin/python" server/signing-verify/test_verify.py
       - uses: actions/setup-node@v4
         with:
           node-version: '24'

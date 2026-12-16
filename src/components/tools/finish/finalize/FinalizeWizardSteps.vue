@@ -48,6 +48,10 @@ const todoList = defineModel<TodoList>("todoList", {
 const ixbrl = ref<string | null>(null);
 const hasDownloadedGredorfardig = ref<boolean>(false);
 const hasDownloadedPdf = ref<boolean>(false);
+const originalHash = ref("");
+watch(() => JSON.stringify({ ...props.arsredovisning, gredorState: undefined }), () => {
+  originalHash.value = "";
+});
 
 const numSteps = 5;
 const currentStep = ref<"reminder" | "gredorValidation" | "downloadGredor" | "downloadReport" | "finish">("reminder");
@@ -64,13 +68,17 @@ async function signingVersion() {
 async function rememberSigning() {
   try {
     const version = await signingVersion();
-    if (currentStep.value === "finish") sessionStorage.setItem(signingResumeKey, version);
+    if (currentStep.value === "finish") {
+      sessionStorage.setItem(signingResumeKey, version);
+      if (originalHash.value) sessionStorage.setItem(signingResumeKey + ":original", JSON.stringify({ version, hash: originalHash.value }));
+      else sessionStorage.removeItem(signingResumeKey + ":original");
+    }
   } catch {
     // The signing workflow still works if browser storage is unavailable.
   }
 }
 function clearSigningResume() {
-  try { sessionStorage.removeItem(signingResumeKey); } catch { /* optional storage */ }
+  try { sessionStorage.removeItem(signingResumeKey); sessionStorage.removeItem(signingResumeKey + ":original"); } catch { /* optional storage */ }
 }
 async function resumeSigning() {
   try {
@@ -81,6 +89,8 @@ async function resumeSigning() {
       return;
     }
     if (currentStep.value !== "reminder") return;
+    const reference = JSON.parse(sessionStorage.getItem(signingResumeKey + ":original") || "null");
+    if (reference?.version === remembered && typeof reference.hash === "string" && /^[a-f0-9]{64}$/.test(reference.hash)) originalHash.value = reference.hash;
     hasDownloadedGredorfardig.value = true;
     hasDownloadedPdf.value = true;
     currentStep.value = "finish";
@@ -105,17 +115,19 @@ const { tryGenerateIXBRLInInterval } = useIXBRLGenerator({
   ixbrlOutput: ixbrl,
 });
 let reportGeneratorIntervalId: number | undefined;
+let reportGeneratorTimeoutId: ReturnType<typeof setTimeout> | undefined;
 onMounted(() => {
   ixbrl.value = null;
 
   // Timeout så att förhandsgranskningen hinner ladda in innan vi skapar iXBRL
-  setTimeout(async () => {
+  reportGeneratorTimeoutId = setTimeout(() => {
     // Konvertera renderad HTML till iXBRL
     reportGeneratorIntervalId = tryGenerateIXBRLInInterval();
   }, 250);
 });
 
 onBeforeUnmount(() => {
+  if (reportGeneratorTimeoutId != null) clearTimeout(reportGeneratorTimeoutId);
   if (reportGeneratorIntervalId != null) {
     clearInterval(reportGeneratorIntervalId);
   }
@@ -123,6 +135,7 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
+  <div class="finalize-wizard-content">
   <div hidden>
     <RenderMain
       ref="renderMain"
@@ -134,6 +147,8 @@ onBeforeUnmount(() => {
     <span v-for="(key, i) in ['reminder','gredorValidation','downloadGredor','downloadReport','finish']" :key="key"
       :class="{ reached: i <= ['reminder','gredorValidation','downloadGredor','downloadReport','finish'].indexOf(currentStep) }"></span>
   </div>
+  <Suspense :key="currentStep">
+    <div class="finalize-step">
   <FinalizeReminder
     v-if="currentStep === 'reminder'"
     :arsredovisning="arsredovisning"
@@ -166,6 +181,7 @@ onBeforeUnmount(() => {
   <FinalizeDownloadReport
     v-if="currentStep === 'downloadReport' && ixbrl != null"
     v-model:has-downloaded-pdf="hasDownloadedPdf"
+    v-model:original-hash="originalHash"
     :arsredovisning="arsredovisning"
     :current-step-number="4"
     :ixbrl="ixbrl"
@@ -176,6 +192,7 @@ onBeforeUnmount(() => {
   />
   <FinalizeFinish
     v-if="currentStep === 'finish'"
+    :original-hash="originalHash"
     :arsredovisning="arsredovisning"
     :current-step-number="5"
     :ixbrl="ixbrl"
@@ -184,6 +201,12 @@ onBeforeUnmount(() => {
     @go-to-previous-step="clearSigningResume(); currentStep = 'downloadReport'"
     @go-to-next-step="leaveSigning"
   />
+    </div>
+    <template #fallback>
+      <p role="status" class="limit-width">Laddar steget…</p>
+    </template>
+  </Suspense>
+  </div>
 </template>
 
 <style lang="scss" scoped>
@@ -191,8 +214,8 @@ onBeforeUnmount(() => {
   max-height: 100%;
 }
 
-.limit-width {
-  width:100%;
+.limit-width, .finalize-step, .finalize-wizard-content {
+  width:100%; min-width:0;
 }
 .final-progress { display:flex;gap:.4rem; margin-bottom:1rem;flex:none; }
 .final-progress span { height:6px; flex:1; border-radius:8px; background:#dce9fa; }

@@ -5,7 +5,7 @@
  */
 
 import type { Arsredovisning } from "@/model/arsredovisning/Arsredovisning.ts";
-import { nextTick, ref } from "vue";
+import { ref } from "vue";
 import type { ComponentExposed } from "vue-component-type-helpers";
 import FinalizeWizard from "@/components/tools/finish/finalize/FinalizeWizard.vue";
 import type { TodoList } from "@/model/todolist/TodoList.ts";
@@ -21,13 +21,10 @@ const todoList = defineModel<TodoList>("todoList", {
   required: true,
 });
 
-const finalizeWizardRenderId = ref<number>(0);
 const finalizeWizard = ref<ComponentExposed<typeof FinalizeWizard>>();
 
-async function showFinalizeWizard() {
-  finalizeWizardRenderId.value++; // Så att komponenten nollställs
-  await nextTick(); // Vänta tills den har uppdaterats
-  finalizeWizard.value?.show(); // Nu kan vi visa modalen
+function showFinalizeWizard() {
+  finalizeWizard.value?.show();
 }
 
 </script>
@@ -46,7 +43,6 @@ async function showFinalizeWizard() {
   </div>
 
   <FinalizeWizard
-    :key="finalizeWizardRenderId"
     ref="finalizeWizard"
     v-model:todo-list="todoList"
     :arsredovisning="arsredovisning"
