@@ -1,16 +1,39 @@
 <script setup lang="ts">
-import { computed, inject, ref, type Ref } from "vue";
+import { computed, inject, ref, onMounted, onBeforeUnmount, nextTick, type Ref } from "vue";
 import SignedPdfReturn from "./SignedPdfReturn.vue";
 
 interface Person { name: string; email: string }
 const draft = inject<Ref<{ link: string; people: Person[] }>>("worktasker-invitations")!;
 const copied = ref<number | null>(null);
 const failed = ref(false);
-defineProps<{ expectedNames: string[] }>();
+defineProps<{ expectedNames: string[]; originalHash: string }>();
 const multiGuide = ref<HTMLDetailsElement>();
 const opened = ref<"single" | "multi" | null>(null);
+const returned = ref(false);
+const returnPanel = ref<HTMLElement>();
+let left = false;
+function onAway() { if (opened.value) left = true; }
+function onReturn() {
+  if (!opened.value || !left || document.hidden) return;
+  left = false;
+  returned.value = true;
+  void nextTick(() => returnPanel.value?.scrollIntoView({ block: "nearest", behavior: "auto" }));
+}
+function onVisibility() { if (document.hidden) onAway(); else onReturn(); }
+onMounted(() => {
+  window.addEventListener("blur", onAway);
+  window.addEventListener("focus", onReturn);
+  document.addEventListener("visibilitychange", onVisibility);
+});
+onBeforeUnmount(() => {
+  window.removeEventListener("blur", onAway);
+  window.removeEventListener("focus", onReturn);
+  document.removeEventListener("visibilitychange", onVisibility);
+});
 function startSigning(mode: "single" | "multi") {
   opened.value = mode;
+  returned.value = false;
+  left = false;
   if (mode === "multi" && multiGuide.value) multiGuide.value.open = true;
 }
 
@@ -141,7 +164,12 @@ function clearDraft() {
       </ol>
       <a class="small" href="https://elektronisksignering.se/signera-flera/" target="_blank" rel="noopener noreferrer">Guide och frågor om signering ↗</a>
     </details>
-    <SignedPdfReturn :expected-names="expectedNames" />
+    <div ref="returnPanel">
+      <div v-if="returned" class="alert alert-info py-2 mt-3" role="status">
+        <strong>Välkommen tillbaka!</strong> Har du signerat klart? Lägg till originalfilen nedan. Vi kan inte läsa signeringens status från den externa fliken.
+      </div>
+      <SignedPdfReturn :expected-names="expectedNames" :original-hash="originalHash" />
+    </div>
   </section>
 </template>
 
