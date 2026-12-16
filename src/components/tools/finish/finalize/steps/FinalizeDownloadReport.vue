@@ -28,6 +28,7 @@ const hasDownloadedPdf = defineModel<boolean>("hasDownloadedPdf", {
   required: true,
 });
 
+const originalHash = defineModel<string>("originalHash", { required: true });
 const emit = defineEmits<CommonWizardButtonsEmits>();
 
 const busy = ref(false);
@@ -41,7 +42,13 @@ async function download() {
       result.value = "PDF-filen laddades inte ner. Kontrollera status under Betalning och kvitto.";
       return;
     }
-    const filename = await downloadAnnualPdf(props.ixbrl, props.arsredovisning);
+    const filename = await downloadAnnualPdf(props.ixbrl, props.arsredovisning, async (blob) => {
+      originalHash.value = "";
+      try {
+        const digest = await crypto.subtle.digest("SHA-256", await blob.arrayBuffer());
+        originalHash.value = Array.from(new Uint8Array(digest), b => b.toString(16).padStart(2, "0")).join("");
+      } catch { /* The customer can select the exact original manually. */ }
+    });
     hasDownloadedPdf.value = true;
     result.value = "Nedladdningen har startat. Du hittar normalt filen " + filename + " i Hämtade filer.";
   } catch {
@@ -61,7 +68,10 @@ async function exportUnsignedPdf() {
     return;
   }
   result.value = "";
-  if (printDocument(props.ixbrl)) hasDownloadedPdf.value = true;
+  if (printDocument(props.ixbrl)) {
+    originalHash.value = "";
+    hasDownloadedPdf.value = true;
+  }
 }
 </script>
 
