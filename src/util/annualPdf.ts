@@ -143,8 +143,9 @@ export async function makeAnnualPdf(html: string, report: Arsredovisning) {
   return blob;
 }
 
-export async function downloadAnnualPdf(html: string, report: Arsredovisning) {
+export async function downloadAnnualPdf(html: string, report: Arsredovisning, onOriginal?: (blob: Blob) => Promise<void>) {
   const blob = await makeAnnualPdf(html, report);
+  if (onOriginal) await onOriginal(blob);
   const clean = report.foretagsinformation.foretagsnamn.replace(/[^\p{L}\p{N}-]+/gu, "_").slice(0, 70);
   const filename = "Årsredovisning_" + clean + "_" + report.verksamhetsarNuvarande.slutdatum.slice(0, 4) + ".pdf";
   const a = document.createElement("a");
