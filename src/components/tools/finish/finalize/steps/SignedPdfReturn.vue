@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, ref } from "vue";
 
-defineProps<{ expectedNames: string[] }>();
+defineProps<{ expectedNames: string[]; originalHash: string }>();
 const file = ref<File | null>(null);
 const error = ref("");
 const busy = ref(false);
@@ -100,6 +100,13 @@ onBeforeUnmount(() => { selection++; });
         </div>
       </div>
       <p class="small mt-2 mb-2">Filen har endast kontrollerats som PDF, inte som en verifierad underskrift. Öppna originalfilen i en PDF-läsare med signaturkontroll och jämför dokumentet med årsredovisningen.</p>
+      <div class="alert alert-info py-2">
+        <h6 class="fw-bold mb-1">Kontrollera underskrifterna</h6>
+        <p v-if="originalHash" class="small mb-2">Ett lokalt digitalt fingeravtryck finns för den ursprungliga årsredovisningen.</p>
+        <p class="small mb-2">Arbetsflödet skickar inte din PDF automatiskt. Du kan öppna den i en betrodd PDF-läsare eller använda TellusTalks egen validering.</p>
+        <a class="btn btn-outline-primary btn-sm" href="https://api.tellustalk.com/ebox/validate_signatures/v1.htm" target="_blank" rel="noopener noreferrer">Öppna TellusTalks validering <i class="bi bi-box-arrow-up-right" aria-hidden="true"></i></a>
+        <p class="small mb-0 mt-2">På den externa sidan väljer du själv om du vill ladda upp en fil till TellusTalk. WorkTasker överför ingenting dit.</p>
+      </div>
       <div class="form-check">
         <input id="worktasker-manual-signature-check" v-model="checked" class="form-check-input" type="checkbox" />
         <label class="form-check-label" for="worktasker-manual-signature-check">
