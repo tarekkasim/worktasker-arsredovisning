@@ -439,3 +439,23 @@ describe("SCB company lookup", () => {
     cy.get("#foretagsnamn").should("have.value","SCB Syntetisk Testkund AB");
   });
 });
+
+
+describe("Published signing wizard lifecycle", () => {
+  it("opens a fresh report after load, closes and reopens without losing the app", () => {
+    cy.visit("/betalning-preview/");
+    cy.contains("button", "Visa exempel", {timeout:30000}).click();
+    cy.get("#renderer").contains("Exempelbolaget AB", {timeout:30000}).should("exist");
+    for (let i=0; i<3; i++) {
+      cy.contains("button", "Färdigställ inför årsstämma").click();
+      cy.contains("Steg 1/5", {timeout:30000}).should("be.visible");
+      cy.contains("button", "Nästa").should("be.enabled").click();
+      cy.contains("Steg 2/5", {timeout:30000}).should("be.visible");
+      cy.contains("button", "Tillbaka").click();
+      cy.contains("Steg 1/5", {timeout:30000}).should("be.visible");
+      cy.get('[aria-label="Close"]').filter(":visible").click();
+      cy.get(".modal.show").should("not.exist");
+      cy.get("#app").contains("Färdigställ inför årsstämma").should("be.visible");
+    }
+  });
+});

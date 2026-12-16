@@ -115,17 +115,19 @@ const { tryGenerateIXBRLInInterval } = useIXBRLGenerator({
   ixbrlOutput: ixbrl,
 });
 let reportGeneratorIntervalId: number | undefined;
+let reportGeneratorTimeoutId: ReturnType<typeof setTimeout> | undefined;
 onMounted(() => {
   ixbrl.value = null;
 
   // Timeout så att förhandsgranskningen hinner ladda in innan vi skapar iXBRL
-  setTimeout(async () => {
+  reportGeneratorTimeoutId = setTimeout(() => {
     // Konvertera renderad HTML till iXBRL
     reportGeneratorIntervalId = tryGenerateIXBRLInInterval();
   }, 250);
 });
 
 onBeforeUnmount(() => {
+  if (reportGeneratorTimeoutId != null) clearTimeout(reportGeneratorTimeoutId);
   if (reportGeneratorIntervalId != null) {
     clearInterval(reportGeneratorIntervalId);
   }
@@ -133,6 +135,7 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
+  <div class="finalize-wizard-content">
   <div hidden>
     <RenderMain
       ref="renderMain"
@@ -144,6 +147,8 @@ onBeforeUnmount(() => {
     <span v-for="(key, i) in ['reminder','gredorValidation','downloadGredor','downloadReport','finish']" :key="key"
       :class="{ reached: i <= ['reminder','gredorValidation','downloadGredor','downloadReport','finish'].indexOf(currentStep) }"></span>
   </div>
+  <Suspense :key="currentStep">
+    <div class="finalize-step">
   <FinalizeReminder
     v-if="currentStep === 'reminder'"
     :arsredovisning="arsredovisning"
@@ -196,6 +201,12 @@ onBeforeUnmount(() => {
     @go-to-previous-step="clearSigningResume(); currentStep = 'downloadReport'"
     @go-to-next-step="leaveSigning"
   />
+    </div>
+    <template #fallback>
+      <p role="status" class="limit-width">Laddar steget…</p>
+    </template>
+  </Suspense>
+  </div>
 </template>
 
 <style lang="scss" scoped>
@@ -203,8 +214,8 @@ onBeforeUnmount(() => {
   max-height: 100%;
 }
 
-.limit-width {
-  width:100%;
+.limit-width, .finalize-step, .finalize-wizard-content {
+  width:100%; min-width:0;
 }
 .final-progress { display:flex;gap:.4rem; margin-bottom:1rem;flex:none; }
 .final-progress span { height:6px; flex:1; border-radius:8px; background:#dce9fa; }
