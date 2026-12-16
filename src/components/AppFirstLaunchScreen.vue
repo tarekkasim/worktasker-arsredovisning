@@ -108,7 +108,7 @@ function onArsredovisningCreated(value: Arsredovisning) {
           <div class="welcome-intro">
             <h2>Din årsredovisning, steg för steg.</h2>
             <p>Skapa en K2-årsredovisning för ditt aktiebolag utan revisor. Importera bokföringen, fyll i uppgifter och se rapporten direkt.</p>
-            <p class="welcome-note">Prova gratis just nu. Planerat pris är 199 kr exkl. moms per bolag och räkenskapsår. Digital inlämning och BankID ingår inte.</p>
+            <p class="welcome-note">Prova gratis just nu. Planerat pris är 999 kr exkl. moms per bolag och räkenskapsår. Digital inlämning och BankID ingår inte.</p>
           </div>
           <div class="welcome-actions">
             <button v-if="!firstVisit" class="action-card primary-action" data-testid="resume-draft" @click="showFirstLaunchScreen = false">
