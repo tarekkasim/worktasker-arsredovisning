@@ -38,6 +38,9 @@ jobs:
           php -l server/tellustalk-signing/index.php
           php -l server/tellustalk-signing/lib.php
           php server/tellustalk-signing/test.php
+          php -l server/tellustalk-signing/multi.php
+          php -l server/tellustalk-signing/callback.php
+          php server/tellustalk-signing/multi-test.php
       - uses: actions/setup-node@v4
         with:
           node-version: '24'

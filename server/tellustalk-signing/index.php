@@ -2,6 +2,7 @@
 declare(strict_types=1);
 require __DIR__.'/../betalning/lib.php';
 require __DIR__.'/lib.php';
+require __DIR__.'/multi.php';
 header('Cache-Control: no-store');
 header('Content-Type: application/json; charset=utf-8');
 header('X-Content-Type-Options: nosniff');
@@ -42,6 +43,13 @@ try{
     $db=wt_sign_db($home.'/.worktasker-tellustalk-'.$mode.'.sqlite3');
     $provider=static fn(string $action,array $payload): array=>wt_sign_call($sign,$action,$payload);
     $action=$body['action']??'';
+    if($action==='create_multi'){
+        if(($sign['multi_enabled']??false)!==true)reply(['error'=>'Multi signing unavailable'],503);
+        if(!is_string($body['pdf']??null)||!is_array($body['people']??null)||!is_string($body['request_id']??null))reply(['error'=>'Invalid request'],400);
+        $multi=wt_multi_db($home.'/.worktasker-tellustalk-multi-'.$mode.'.sqlite3');
+        try{reply(wt_multi_start($multi,$id,$body['request_id'],$body['pdf'],$body['people'],$provider));}
+        catch(InvalidArgumentException){reply(['error'=>'Invalid PDF or signers'],400);}
+    }
     if($action==='create'){
         if(!is_string($body['pdf']??null))reply(['error'=>'PDF required'],400);
         try{$payload=wt_sign_payload($body['pdf'],$mode);}catch(InvalidArgumentException){reply(['error'=>'Invalid PDF'],400);}
@@ -49,7 +57,14 @@ try{
     }
     if(!in_array($action,['status','download'],true))reply(['error'=>'Invalid action'],400);
     $job=$body['job_uuid']??null;
-    if(!wt_sign_id($job)||!wt_sign_job($db,$job,$id))reply(['error'=>'Job not found'],404);
+    if(!wt_sign_id($job))reply(['error'=>'Job not found'],404);
+    $multiPath=$home.'/.worktasker-tellustalk-multi-'.$mode.'.sqlite3';
+    if(is_file($multiPath)&&!is_link($multiPath)){
+        $multi=wt_multi_db($multiPath);
+        $result=wt_multi_result($multi,$job,$id,$action==='download');
+        if($result!==null)reply($result);
+    }
+    if(!wt_sign_job($db,$job,$id))reply(['error'=>'Job not found'],404);
     $data=$provider('get',['job_uuid'=>$job,'include_signed_files'=>$action==='download'?'true':'false']);
     reply(wt_sign_result($job,$data,$action==='download'));
 }catch(Throwable){error_log('WorkTasker signing operation failed');reply(['error'=>'Signing temporarily unavailable'],503);}

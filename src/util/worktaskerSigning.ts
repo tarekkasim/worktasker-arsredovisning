@@ -5,6 +5,9 @@ import { workTaskerSigningAccess } from "@/util/worktaskerPayment.ts";
 export function integratedSigningEnabled() {
   return getConfigValue("VITE_WORKTASKER_WEB_SIGN") === "true";
 }
+export function multiSigningEnabled() {
+  return integratedSigningEnabled() && getConfigValue("VITE_WORKTASKER_MULTI_SIGN") === "true";
+}
 const validJob = (id: unknown): id is string => typeof id === "string" && /^[a-f0-9]{32}$/.test(id);
 type Access = Awaited<ReturnType<typeof workTaskerSigningAccess>>;
 function key(access: Access) { return "WorkTaskerWebsignV1:" + access.mode + ":" + access.order_id; }
@@ -20,6 +23,24 @@ export async function currentSigningJob(report: Arsredovisning) {
   const access = await workTaskerSigningAccess(report);
   const id = localStorage.getItem(key(access));
   return validJob(id) ? id : null;
+}
+async function encodePdf(blob: Blob): Promise<string> {
+  if (blob.size > 8 * 1024 * 1024) throw new Error("PDF-filen får vara högst 8 MB vid integrerad signering.");
+  return new Promise<string>((resolve,reject) => {
+    const reader = new FileReader();
+    reader.onerror = reject;
+    reader.onload = () => resolve(String(reader.result).split(",")[1] ?? "");
+    reader.readAsDataURL(blob);
+  });
+}
+export type SigningPerson = {name:string;email:string;personal_id:string};
+export async function startMultiSigning(report:Arsredovisning, blob:Blob, people:SigningPerson[], requestId:string) {
+  const access=await workTaskerSigningAccess(report);
+  const pdf=await encodePdf(blob);
+  const result=await call(access,{action:"create_multi",pdf,people,request_id:requestId});
+  if(!validJob(result.job_uuid))throw new Error("Signeringsreferensen är ogiltig.");
+  localStorage.setItem(key(access),result.job_uuid);
+  return result.job_uuid;
 }
 export async function startIntegratedSigning(report: Arsredovisning, blob: Blob) {
   if (blob.size > 8 * 1024 * 1024) throw new Error("PDF-filen får vara högst 8 MB vid integrerad signering.");

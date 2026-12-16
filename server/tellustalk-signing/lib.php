@@ -29,7 +29,7 @@ function wt_sign_url(mixed $url): bool {
 function wt_sign_call(array $config,string $action,array $payload): array {
     $user=$config['username']??null; $password=$config['password']??null;
     if (!is_string($user)||$user===''||str_contains($user,':')||!is_string($password)||$password==='') throw new RuntimeException('Invalid provider configuration');
-    $url=WT_SIGN_HOST.($action==='create'?'/ebox/websign/v1':'/ebox/websign/get_job_data?'.http_build_query($payload,'','&',PHP_QUERY_RFC3986));
+    $url=WT_SIGN_HOST.($action==='multi_create'?'/api/ebox/v1':($action==='create'?'/ebox/websign/v1':'/ebox/websign/get_job_data?'.http_build_query($payload,'','&',PHP_QUERY_RFC3986)));
     $ch=curl_init($url); $raw='';
     curl_setopt_array($ch,[CURLOPT_HTTPAUTH=>CURLAUTH_BASIC,CURLOPT_USERPWD=>$user.':'.$password,
         CURLOPT_HTTPHEADER=>['Accept: application/json','Content-Type: application/json'],
@@ -39,7 +39,7 @@ function wt_sign_call(array $config,string $action,array $payload): array {
             if(strlen($raw)+strlen($chunk)>48*1024*1024)return 0;
             $raw.=$chunk;return strlen($chunk);
         }]);
-    if ($action==='create')curl_setopt_array($ch,[CURLOPT_POST=>true,CURLOPT_POSTFIELDS=>json_encode($payload,JSON_THROW_ON_ERROR|JSON_UNESCAPED_UNICODE)]);
+    if (in_array($action,['create','multi_create'],true))curl_setopt_array($ch,[CURLOPT_POST=>true,CURLOPT_POSTFIELDS=>json_encode($payload,JSON_THROW_ON_ERROR|JSON_UNESCAPED_UNICODE)]);
     $ok=curl_exec($ch);$status=curl_getinfo($ch,CURLINFO_RESPONSE_CODE);curl_close($ch);
     if($ok===false||$status<200||$status>=300)throw new RuntimeException('Provider unavailable');
     $data=json_decode($raw,true,512,JSON_THROW_ON_ERROR);
