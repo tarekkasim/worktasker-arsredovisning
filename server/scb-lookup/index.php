@@ -9,15 +9,17 @@ function reply(int $status,array $body): never {
     http_response_code($status); echo json_encode($body,JSON_UNESCAPED_UNICODE|JSON_THROW_ON_ERROR); exit;
 }
 if (($_SERVER['REQUEST_METHOD']??'')!=='POST') reply(405,['error'=>'method']);
-if (($_SERVER['HTTP_ORIGIN']??'')!=='https://arsredovisning.worktasker.se') reply(403,['error'=>'origin']);
+$layout=wt_scb_layout(__DIR__);
+if ($layout===null) reply(503,['error'=>'unavailable']);
+if (($_SERVER['HTTP_ORIGIN']??'')!==$layout['origin']) reply(403,['error'=>'origin']);
 if (strtolower(trim(explode(';',$_SERVER['CONTENT_TYPE']??'')[0]))!=='application/json') reply(415,['error'=>'type']);
 $raw=file_get_contents('php://input',false,null,0,1025);
 if (!is_string($raw)||strlen($raw)>1024) reply(400,['error'=>'input']);
 $data=json_decode($raw,true);
 $org=is_array($data)&&is_string($data['orgnr']??null)?wt_scb_number($data['orgnr']):null;
 if ($org===null) reply(400,['error'=>'orgnr']);
-// Staging path: this directory is inside site/betalning-preview/scb-lookup.
-$private=dirname(__DIR__,3);
+// The API key remains outside every supported document root.
+$private=$layout['private'];
 $keyFile=$private.'/.worktasker-scb-api-key';
 if (!is_file($keyFile)||!is_readable($keyFile)||is_link($keyFile)) reply(503,['error'=>'unavailable']);
 $key=trim((string)file_get_contents($keyFile,false,null,0,256));
