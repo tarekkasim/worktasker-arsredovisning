@@ -1,4 +1,5 @@
 // Synthetic browser regression; no network requests to Stripe or Bolagsverket.
+import { PDFDocument } from "pdf-lib";
 describe("WorkTasker annual report in a subdirectory", () => {
   it("generates iXBRL and gates export on a simulated verified order", () => {
     const orderId = "a".repeat(32);
@@ -112,10 +113,16 @@ describe("WorkTasker annual report in a subdirectory", () => {
       const pdf = spy.getCalls().map(c => c.args[0]).find(f => f.type === "application/pdf");
       expect(pdf.size).to.be.greaterThan(5000);
       return pdf.slice(0, 5).text().then(s => expect(s).to.eq("%PDF-")).then(() =>
-        pdf.arrayBuffer()).then(buffer => Cypress.Buffer.from(buffer).toString("base64"));
+        pdf.arrayBuffer()).then(async buffer => {
+          const parsed = await PDFDocument.load(buffer);
+          expect(parsed.getPageCount(), "PDF pages").to.be.greaterThan(2);
+          return Cypress.Buffer.from(buffer).toString("base64");
+        });
     }).then(base64 => cy.writeFile("cypress/downloads/worktasker-synthetic-direct.pdf", base64, "base64"));
     cy.contains("button", "Nästa").should("be.enabled").click();
     cy.contains("Steg 5/5").should("be.visible");
+    cy.contains("Signera digitalt med BankID").should("be.visible");
+    cy.contains("Kostnadsfri signering via TellusTalk").should("not.exist");
     cy.window().should(win => {
       expect(win.sessionStorage.getItem("WorkTaskerFreeSigningV1:/betalning-preview/")).to.match(/^[a-f0-9]{64}$/);
     });
@@ -457,5 +464,29 @@ describe("Published signing wizard lifecycle", () => {
       cy.get(".modal.show").should("not.exist");
       cy.get("#app").contains("Färdigställ inför årsstämma").should("be.visible");
     }
+  });
+});
+
+
+describe("Manual result disposition", () => {
+  it("calculates ordinary totals from entered figures and reports a mismatch", () => {
+    cy.intercept("POST", "**/scb-lookup/**", { statusCode: 404, body: {} });
+    cy.visit("/betalning-preview/");
+    cy.contains("button", "Skapa årsredovisning", { timeout: 30000 }).click();
+    cy.contains("button", "Fyll i själv").click();
+    cy.get('[data-testid="new-arsredovisning-modal-orgnr"] input, input[data-testid="new-arsredovisning-modal-orgnr"]').first().type("556000-0019");
+    cy.contains(".modal.show button", /^Skapa$/).should("be.enabled").click();
+    cy.contains("a", /^Förvaltningsberättelse$/).click();
+    cy.contains("button", /^Resultatdisposition$/).click();
+    const disposition = "#forvaltningsberattelse-accordion-se-gen-base\\:Resultatdisposition";
+    const field = name => cy.get(disposition).find('[data-testid^="edit-se-gen-base:' + name + '-"][data-testid$="-current-year"]').filter(":visible").first();
+    field("AretsResultatEgetKapital").clear().type("79400");
+    field("ForslagDispositionBalanserasINyRakning").clear().type("79400");
+    cy.contains("button", "Beräkna summor").click();
+    field("FrittEgetKapital").should("have.value", "79400");
+    field("ForslagDisposition").should("have.value", "79400");
+    field("ForslagDispositionBalanserasINyRakning").clear().type("79000");
+    cy.contains("button", "Betalning och kvitto").click();
+    cy.get(".payment-panel [role=alert]").should("contain", "Resultatdisposition: summa föreslagen disposition");
   });
 });
