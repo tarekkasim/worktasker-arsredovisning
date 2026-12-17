@@ -157,8 +157,7 @@ async function exportIXBRL() {
       <h1>
         <button v-if="getIxbrlForPreview" type="button" class="home-button" @click="$emit('home')">Startsida</button>
         <a class="worktasker-brand" href="./#/" aria-label="WorkTasker Årsredovisning – till startsidan" title="Till startsidan">
-          <span class="brand-mark" aria-hidden="true">W</span>
-          <span class="brand-text"><strong>WorkTasker</strong><small>Årsredovisning</small></span>
+          <img class="brand-logo" :src="'./wt-arsredovisning.svg'" alt="WT Årsredovisning" />
         </a>
         <span v-if="environmentName && environmentName !== 'Beta'" aria-label="Miljö" class="environment">{{
           environmentName
@@ -291,24 +290,7 @@ header {
       gap: 0.65rem;
       white-space: nowrap;
       color: #164493;
-      .brand-mark {
-        display: grid;
-        place-items: center;
-        font-size: 1.65rem;
-        width: 3rem;
-        height: 3rem;
-        border-radius: 0.7rem;
-        background: #ffd00a;
-        color: #164493;
-        font-weight: 800;
-      }
-      .brand-text {
-        display: flex;
-        flex-direction: column;
-        font-size: 1.18rem;
-        line-height: 1.15;
-        small { font-size: 0.76rem; font-weight: 500; margin-top: 0.22rem; }
-      }
+      .brand-logo { display: block; width: clamp(10rem, 19vw, 15rem); height: auto; }
     }
 
     .environment {
@@ -383,8 +365,7 @@ header {
     h1 { justify-content: space-between; flex-wrap: wrap; }
     h1 .environment { font-size: .8rem; left: 0; top: 0; }
     h1 .environment:after { display: none; }
-    h1 .worktasker-brand .brand-mark { width: 2rem; height: 2rem; font-size: 1rem; }
-    h1 .worktasker-brand .brand-text { font-size: .95rem; }
+    h1 .worktasker-brand .brand-logo { width: 10rem; }
     .menu { margin: .4rem 0 0; padding: 0; border: none; flex-wrap: wrap; gap: .25rem !important; }
     #openAndSaveArsredovisningBtns { display: contents; }
     .menu .btn { padding: .3rem .44rem; font-size: .84rem; min-height: 44px; }

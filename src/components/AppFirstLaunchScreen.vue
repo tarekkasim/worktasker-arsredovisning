@@ -97,7 +97,7 @@ function onArsredovisningCreated(value: Arsredovisning) {
       <section class="welcome-shell">
         <div class="welcome-bar">
           <a class="welcome-brand" href="./#/" aria-label="WorkTasker – till startsidan" title="Till startsidan">
-            <span class="brand-mark" aria-hidden="true">W</span><strong>WorkTasker</strong>
+            <img class="brand-logo" :src="'./wt-arsredovisning.svg'" alt="WT Årsredovisning" />
           </a>
           <a class="home-link" href="./#/"><i class="bi bi-arrow-left" aria-hidden="true"></i> Startsida</a>
         </div>
@@ -166,7 +166,7 @@ function onArsredovisningCreated(value: Arsredovisning) {
 .welcome-bar,.welcome-brand,.welcome-footer { display:flex; align-items:center; gap: .75rem; }
 .welcome-bar,.welcome-footer { justify-content:space-between; flex-wrap:wrap; padding: 1.15rem clamp(1rem,3vw,2rem); }
 .welcome-brand { font-size:1.28rem; letter-spacing:-.04em; }
-.brand-mark { display:grid;place-items:center;background:#ffd00a;color:#123e93;width:2.55rem;height:2.55rem;border-radius:13px;font-weight:850; }
+.brand-logo { display:block;width:clamp(10rem, 27vw, 15rem);height:auto; }
 .home-link { font-size:.9rem; font-weight:650; }
 .welcome-content { display:grid; grid-template-columns: .98fr 1.02fr; border-block:1px solid #e0eafa; }
 .welcome-intro { padding:clamp(1.5rem,4vw,3.35rem); background:radial-gradient(circle at 100% 100%,#1d74df 0 17%,transparent 17.2%),radial-gradient(circle at 100% 100%,#2863ce 0 30%,transparent 30.2%),linear-gradient(130deg,#103e9a,#1458c8); color:white; }
