@@ -1,6 +1,20 @@
 <?php
 declare(strict_types=1);
 
+// Resolve the approved deployment layout from the filesystem, never from
+// caller-controlled host headers. All layouts keep credentials outside webroots.
+function wt_scb_layout(string $directory): ?array {
+    if (basename($directory) !== 'scb-lookup') return null;
+    $site = dirname($directory);
+    if (basename($site) === 'betalning-preview') {
+        $site = dirname($site);
+        if (basename($site) !== 'arsredovisning.worktasker.se') return null;
+    }
+    $domain = basename($site);
+    if (!in_array($domain, ['arsredovisning.worktasker.se', 'test-arsredovisning.worktasker.se'], true)) return null;
+    return ['origin' => 'https://'.$domain, 'private' => dirname($site)];
+}
+
 function wt_scb_number(string $number): ?string {
     if (!preg_match('/^(556|559)[0-9]{3}-?[0-9]{4}$/D', $number)) return null;
     $digits = str_replace('-', '', $number);
