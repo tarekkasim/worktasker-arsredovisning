@@ -9,13 +9,14 @@ function reply(array $data,int $status=200): never { http_response_code($status)
 if (!in_array($_SERVER['HTTPS']??'',['on','1'],true))reply(['error'=>'HTTPS required'],403);
 if (($_SERVER['REQUEST_METHOD']??'')!=='POST')reply(['error'=>'Method not allowed'],405);
 $home=dirname(__DIR__,2);
-$configFile=$home.'/.worktasker-stripe-orders.json';
-if (!is_readable($configFile)||is_link($configFile))reply(['error'=>'Checkout unavailable'],503);
 try {
+  $endpointMode=wt_order_endpoint_mode(__DIR__);
+  $configFile=$home.($endpointMode==='test'?'/.worktasker-stripe-orders.json':'/.worktasker-stripe-orders-live.json');
+  if (!is_readable($configFile)||is_link($configFile))reply(['error'=>'Checkout unavailable'],503);
   $cfg=json_decode((string)file_get_contents($configFile),true,512,JSON_THROW_ON_ERROR);
   $mode=$cfg['mode']??''; $key=$cfg['key']??''; $webhook=$cfg['webhook_secret']??'';
   // A separately enabled configuration and matching webhook key are mandatory for live.
-  if (!in_array($mode,['test','live'],true)||!is_string($key)||!preg_match('/^(rk|sk)_'.preg_quote($mode,'/').'_[A-Za-z0-9_]+$/D',$key)
+  if ($mode!==$endpointMode||!in_array($mode,['test','live'],true)||!is_string($key)||!preg_match('/^(rk|sk)_'.preg_quote($mode,'/').'_[A-Za-z0-9_]+$/D',$key)
       ||!is_string($webhook)||!str_starts_with($webhook,'whsec_')
       ||($cfg['enabled']??false)!==true||($mode==='live'&&($cfg['live_review_complete']??false)!==true))
       reply(['error'=>'Checkout unavailable'],503);

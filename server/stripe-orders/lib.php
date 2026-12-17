@@ -6,6 +6,14 @@ const WT_LEGACY_ORDER_AMOUNT = 24875;
 const WT_ORDER_CURRENCY = 'sek';
 const WT_ORDER_ORIGIN = 'https://arsredovisning.worktasker.se';
 
+// Explicitly pin each installed endpoint to its own Stripe environment.
+function wt_order_endpoint_mode(string $dir): string {
+    return match(basename(rtrim($dir, '/\\'))) {
+        'betalning' => 'test',
+        'betalning-live' => 'live',
+        default => throw new RuntimeException('Unknown payment endpoint'),
+    };
+}
 function wt_order_hex(string $s, int $len): bool {
     return strlen($s) === $len && ctype_xdigit($s) && strtolower($s) === $s;
 }
