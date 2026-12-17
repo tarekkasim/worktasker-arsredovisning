@@ -2,6 +2,10 @@
 declare(strict_types=1);
 require __DIR__.'/lib.php';
 function check(bool $ok): void { if (!$ok) throw new RuntimeException('SCB regression failed'); }
+check(wt_scb_layout('/home/account/arsredovisning.worktasker.se/scb-lookup')===['origin'=>'https://arsredovisning.worktasker.se','private'=>'/home/account']);
+check(wt_scb_layout('/home/account/test-arsredovisning.worktasker.se/scb-lookup')===['origin'=>'https://test-arsredovisning.worktasker.se','private'=>'/home/account']);
+check(wt_scb_layout('/home/account/arsredovisning.worktasker.se/betalning-preview/scb-lookup')===['origin'=>'https://arsredovisning.worktasker.se','private'=>'/home/account']);
+check(wt_scb_layout('/home/account/other.example/scb-lookup')===null);
 check(wt_scb_number('556000-0001')==='5560000001');
 check(wt_scb_number('556000-0002')===null);
 check(wt_scb_number('199001-0100')===null);
