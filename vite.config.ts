@@ -32,6 +32,7 @@ export default defineConfig({
         const home = readFileSync(resolve(dir, "priser/index.html"), "utf8")
           .replaceAll('href="../', 'href="./')
           .replace('src="../wt-arsredovisning.svg"', 'src="./wt-arsredovisning.svg"')
+          .replace('src="../config.js"', 'src="./config.js"')
           .replace("<title>Priser – WorkTasker Årsredovisning</title>", "<title>WorkTasker Årsredovisning</title>")
           .replace("</head>", `<script>
             function forwardReportRoute() {
