@@ -114,9 +114,10 @@ describe("WorkTasker annual report in a subdirectory", () => {
       expect(pdf.size).to.be.greaterThan(5000);
       return pdf.slice(0, 5).text().then(s => expect(s).to.eq("%PDF-")).then(() =>
         pdf.arrayBuffer()).then(async buffer => {
-          const parsed = await PDFDocument.load(buffer);
+          const base64 = Cypress.Buffer.from(buffer).toString("base64");
+          const parsed = await PDFDocument.load(base64);
           expect(parsed.getPageCount(), "PDF pages").to.be.greaterThan(2);
-          return Cypress.Buffer.from(buffer).toString("base64");
+          return base64;
         });
     }).then(base64 => cy.writeFile("cypress/downloads/worktasker-synthetic-direct.pdf", base64, "base64"));
     cy.contains("button", "Nästa").should("be.enabled").click();
