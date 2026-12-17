@@ -571,3 +571,21 @@ describe("Payment bypass regression – fail closed", () => {
     });
   });
 });
+
+
+describe("Launch pricing matches checkout configuration", () => {
+  for (const path of ["/betalning-preview/priser/", "/betalning-preview/landing.html"]) {
+    it("shows the paid export price at " + path, () => {
+      cy.visit(path);
+      cy.get("#price-amount").should("have.text", "999 kr");
+      cy.get("#price-details").should("contain", "1 248,75 kr inklusive moms");
+      cy.get("#price-intro").should("contain", "Betala först");
+    });
+    it("shows free export only when configured at " + path, () => {
+      cy.intercept({ method: "GET", pathname: "/betalning-preview/config.js", query: { wt_price: /\d+/ } }, { statusCode: 200, headers: { "content-type": "application/javascript" }, body: 'window.config = { VITE_WORKTASKER_PAID_EXPORT: "false" };' });
+      cy.visit(path);
+      cy.get("#price-amount").should("have.text", "0 kr");
+      cy.get("#price-intro").should("contain", "inklusive PDF");
+    });
+  }
+});
