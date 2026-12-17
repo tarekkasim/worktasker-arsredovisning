@@ -48,9 +48,14 @@
 <section class="wrap refs" id="guider"><div class="row"><h3>Vägledning från myndigheter</h3><div class="links"><a href="https://www.bfn.se/informationsmaterial/vagledningar/">K2 hos Bokföringsnämnden ↗</a><a href="https://verksamt.se/bokforing/arsbokslut-arsredovisning/aktiebolag">Årsredovisning på Verksamt ↗</a></div></div></section>
 <section class="end"><div class="wrap row"><h2>Redo att börja med ditt bolag?</h2><a href="../verktyg.html#/" class="btn ">Öppna verktyget <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12h16m-7-7 7 7-7 7"/></svg></a></div></section></main>
 <footer class="wrap row"><b>© WorkTasker AB</b><div class="links"><a href="../verktyg.html#/om">Om tjänsten</a><a href="#pris">Pris</a><a href="https://www.worktasker.se/">WorkTasker AB</a></div></footer>
-<script src="../config.js"></script>
 <script>
 (function () {
+  // Export pricing can change independently of the frontend build. Load fresh configuration.
+  const script = document.createElement("script");
+  script.src = "../config.js?wt_price=" + Date.now();
+  script.onload = applyPricing;
+  document.head.appendChild(script);
+  function applyPricing() {
   const config = window.config || {};
   const paid = config.VITE_WORKTASKER_PAID_EXPORT;
   if (paid !== "true" && paid !== "false") return;
@@ -68,5 +73,6 @@
     "price-faq": "Ja, just nu kan du skapa och ladda ner årsredovisningen som PDF utan avgift."
   };
   for (const [id, value] of Object.entries(copy)) document.getElementById(id).textContent = value;
+  }
 })();
 </script></body></html>
