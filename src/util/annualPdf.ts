@@ -73,8 +73,9 @@ export async function makeAnnualPdf(html: string, report: Arsredovisning) {
   const cover = root?.querySelector(".cover");
   if (!root || !cover || !root.querySelector("table")) throw new Error("Rapporten saknar innehåll");
   // Never silently export an incomplete report if the renderer omits a required statement.
-  if (!Array.from(root.querySelectorAll("table h2")).some(h => read(h) === "Resultaträkning")) {
-    throw new Error("Resultaträkningen saknas i PDF-underlaget");
+  const headings = Array.from(root.querySelectorAll("table h2"), read);
+  for (const required of ["Resultaträkning", "Balansräkning"]) {
+    if (!headings.includes(required)) throw new Error(required + " saknas i PDF-underlaget");
   }
   const company = report.foretagsinformation.foretagsnamn;
   const org = report.foretagsinformation.organisationsnummer;
@@ -140,6 +141,10 @@ export async function makeAnnualPdf(html: string, report: Arsredovisning) {
     }),
     content,
   }).getBlob();
+  // Validate the generated document before offering it or hashing it for signing.
+  const { PDFDocument } = await import("pdf-lib");
+  const parsed = await PDFDocument.load(await blob.arrayBuffer());
+  if (!parsed.getPageCount()) throw new Error("PDF-filen saknar sidor");
   return blob;
 }
 
