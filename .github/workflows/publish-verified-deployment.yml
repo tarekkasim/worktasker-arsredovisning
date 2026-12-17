@@ -1,17 +1,29 @@
 name: Publish verified WorkTasker deployment builds
 on:
+  pull_request:
+    paths:
+      - 'deploy/**'
+      - '.github/workflows/publish-verified-deployment.yml'
   workflow_run:
     workflows: ['Stripe report orders – verification']
     types: [completed]
     branches: [master]
 permissions:
-  contents: write
-  actions: read
+  contents: read
 concurrency:
   group: worktasker-verified-release
   cancel-in-progress: false
 jobs:
+  fixture-tests:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: bash deploy/test-misshosting-pull.sh
   publish:
+    permissions:
+      contents: write
+      actions: read
     if: github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push' && github.event.workflow_run.head_branch == 'master' && github.event.workflow_run.head_repository.full_name == github.repository
     runs-on: ubuntu-latest
     steps:
