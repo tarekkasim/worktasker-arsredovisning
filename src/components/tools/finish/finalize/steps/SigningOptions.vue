@@ -162,7 +162,6 @@ function clearDraft() {
         <li><strong>Flera underskrifter</strong> – välj Bjud in fler att skriva under. Logga in med BankID på Min eBox, skapa ett meddelande med PDF-filen och dela länken enbart med dem som ska skriva under.</li>
         <li>Kontrollera att alla har skrivit under. Ladda ner och spara den signerade originalfilen. En utskrift bevarar inte den elektroniska signaturen.</li>
       </ol>
-      <a class="small" href="https://elektronisksignering.se/signera-flera/" target="_blank" rel="noopener noreferrer">Guide och frågor om signering ↗</a>
     </details>
     <div ref="returnPanel">
       <div v-if="returned" class="alert alert-info py-2 mt-3" role="status">
