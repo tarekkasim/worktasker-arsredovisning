@@ -582,7 +582,7 @@ describe("Launch pricing matches checkout configuration", () => {
       cy.get("#price-intro").should("contain", "Betala först");
     });
     it("shows free export only when configured at " + path, () => {
-      cy.intercept("GET", "/betalning-preview/config.js?wt_price=*", { statusCode: 200, headers: { "content-type": "application/javascript" }, body: 'window.config = { VITE_WORKTASKER_PAID_EXPORT: "false" };' });
+      cy.intercept({ method: "GET", pathname: "/betalning-preview/config.js", query: { wt_price: /\d+/ } }, { statusCode: 200, headers: { "content-type": "application/javascript" }, body: 'window.config = { VITE_WORKTASKER_PAID_EXPORT: "false" };' });
       cy.visit(path);
       cy.get("#price-amount").should("have.text", "0 kr");
       cy.get("#price-intro").should("contain", "inklusive PDF");
