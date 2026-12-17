@@ -517,6 +517,12 @@ describe("Payment bypass regression – fail closed", () => {
         req.reply({ statusCode: httpStatus, body: response });
       }
     }).as("gateStatus");
+    // Start with a synthetic report, then simulate the return that skips the welcome screen.
+    cy.visit("/betalning-preview/");
+    cy.contains("button", "Visa exempel", {timeout: 30000}).click();
+    cy.window().should(win => {
+      expect(win.localStorage.getItem("WorkTaskerStage:AppAutosaveArsredovisning")).to.contain("Exempelbolaget AB");
+    });
     cy.visit("/betalning-preview/?worktasker_payment=success#/", {
       onBeforeLoad(win) {
         win.sessionStorage.setItem("WorkTaskerOrderTestAccess", "synthetic-only");
@@ -524,9 +530,7 @@ describe("Payment bypass regression – fail closed", () => {
         cy.spy(win.URL, "createObjectURL").as("gateBlob");
       }
     });
-    cy.contains("button", "Visa exempel", {timeout: 30000}).click();
-    cy.contains("button", "Betalning och kvitto").click();
-    cy.contains("Ingen bekräftad betalning ännu.").should("be.visible");
+    cy.contains("Ingen bekräftad betalning ännu.", {timeout: 30000}).should("be.visible");
     cy.contains("Betalningen är verifierad").should("not.exist");
     cy.contains("button", "Fortsätt till Stripe").click();
     cy.wait("@gateStatus");
