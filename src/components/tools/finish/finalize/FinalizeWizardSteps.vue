@@ -20,6 +20,7 @@ import type { TodoList } from "@/model/todolist/TodoList.ts";
 import RenderMain from "@/components/render/RenderMain.vue";
 import { useIXBRLGenerator } from "@/components/tools/finish/common/composables/useIXBRLGenerator.ts";
 import FinalizeGredorValidation from "@/components/tools/finish/finalize/steps/FinalizeGredorValidation.vue";
+import { getWorkTaskerPayment, isPaidExportEnabled, workTaskerPaymentMode } from "@/util/worktaskerPayment.ts";
 
 const props = defineProps<{
   /** Årsredovisningen som ska skickas in till Bolagsverket. */
@@ -51,6 +52,8 @@ const hasDownloadedPdf = ref<boolean>(false);
 const originalHash = ref("");
 watch(() => JSON.stringify({ ...props.arsredovisning, gredorState: undefined }), () => {
   originalHash.value = "";
+  hasDownloadedGredorfardig.value = false;
+  hasDownloadedPdf.value = false;
 });
 
 const numSteps = 5;
@@ -80,6 +83,20 @@ async function rememberSigning() {
 function clearSigningResume() {
   try { sessionStorage.removeItem(signingResumeKey); sessionStorage.removeItem(signingResumeKey + ":original"); } catch { /* optional storage */ }
 }
+const signingPaymentMessage = ref("");
+let checkingSigningPayment = false;
+async function signingPaymentVerified(): Promise<boolean> {
+  if (!isPaidExportEnabled()) return true;
+  try {
+    const payment = await getWorkTaskerPayment(props.arsredovisning);
+    if (payment.status === "paid" && payment.mode === workTaskerPaymentMode()) {
+      signingPaymentMessage.value = "";
+      return true;
+    }
+  } catch { /* Fail closed if payment verification is unavailable. */ }
+  signingPaymentMessage.value = "Betalningen är inte verifierad. Kontrollera status under Betalning och kvitto.";
+  return false;
+}
 async function resumeSigning() {
   try {
     const remembered = sessionStorage.getItem(signingResumeKey);
@@ -89,6 +106,9 @@ async function resumeSigning() {
       return;
     }
     if (currentStep.value !== "reminder") return;
+    // A cached wizard marker is not a payment entitlement.
+    if (!(await signingPaymentVerified())) { clearSigningResume(); return; }
+    if (currentStep.value !== "reminder" || remembered !== await signingVersion()) return;
     const reference = JSON.parse(sessionStorage.getItem(signingResumeKey + ":original") || "null");
     if (reference?.version === remembered && typeof reference.hash === "string" && /^[a-f0-9]{64}$/.test(reference.hash)) originalHash.value = reference.hash;
     hasDownloadedGredorfardig.value = true;
@@ -96,9 +116,15 @@ async function resumeSigning() {
     currentStep.value = "finish";
   } catch { /* optional storage */ }
 }
-function goToSigning() {
-  currentStep.value = "finish";
-  void rememberSigning();
+async function goToSigning() {
+  if (checkingSigningPayment || !hasDownloadedPdf.value) return;
+  checkingSigningPayment = true;
+  try {
+    if (!(await signingPaymentVerified())) { clearSigningResume(); return; }
+    if (currentStep.value !== "downloadReport" || !hasDownloadedPdf.value) return;
+    currentStep.value = "finish";
+    void rememberSigning();
+  } finally { checkingSigningPayment = false; }
 }
 function leaveSigning() {
   clearSigningResume();
@@ -147,6 +173,7 @@ onBeforeUnmount(() => {
     <span v-for="(key, i) in ['reminder','gredorValidation','downloadGredor','downloadReport','finish']" :key="key"
       :class="{ reached: i <= ['reminder','gredorValidation','downloadGredor','downloadReport','finish'].indexOf(currentStep) }"></span>
   </div>
+  <p v-if="signingPaymentMessage" class="alert alert-warning" role="status">{{ signingPaymentMessage }}</p>
   <Suspense :key="currentStep">
     <div class="finalize-step">
   <FinalizeReminder
