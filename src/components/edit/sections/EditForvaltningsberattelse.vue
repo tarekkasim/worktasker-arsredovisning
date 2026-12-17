@@ -19,6 +19,8 @@ import type { ComponentExposed } from "vue-component-type-helpers";
 import CommonWizardButtons from "@/components/common/CommonWizardButtons.vue";
 import CommonAccordion from "@/components/common/CommonAccordion.vue";
 import CommonAccordionItem from "@/components/common/CommonAccordionItem.vue";
+import { dispositionTotals } from "@/util/reportChecks.ts";
+import { isBeloppradMonetary } from "@/model/arsredovisning/beloppradtyper/BeloppradMonetary.ts";
 
 // TaxonomyManager och rader
 const taxonomyManager = await getTaxonomyManager(
@@ -48,6 +50,21 @@ const { prepopulateSection, groupPrepopulatedSection } = usePrepopulateSection({
 const belopprader = prepopulateSection();
 const groups = availableTaxonomyItems.children[0].children;
 const groupedBelopprader = groupPrepopulatedSection(belopprader, groups);
+
+function calculateDispositionTotals() {
+  const totals = dispositionTotals(arsredovisning.value);
+  const values = {
+    "se-gen-base:FrittEgetKapital": totals.available,
+    "se-gen-base:FrittEgetKapitalEfterUtdelningBeslutadExtraBolagsstamma": totals.afterExtra,
+    "se-gen-base:ForslagDisposition": totals.proposed,
+  };
+  for (const row of belopprader.value) {
+    if (row.parentTaxonomyItemName !== "se-gen-base:Resultatdisposition" ||
+      !isBeloppradMonetary(row)) continue;
+    const value = values[row.taxonomyItemName as keyof typeof values];
+    if (value != null) row.beloppNuvarandeAr = value.toFixed();
+  }
+}
 </script>
 
 <template>
@@ -76,7 +93,14 @@ const groupedBelopprader = groupPrepopulatedSection(belopprader, groups);
           Visa tabell
         </button>
       </template>
-      <table v-else>
+      <template v-else>
+        <div v-if="group.xmlName === 'se-gen-base:Resultatdisposition'" class="mb-3">
+          <button type="button" class="btn btn-outline-primary" @click="calculateDispositionTotals">
+            Beräkna summor
+          </button>
+          <p class="form-text mb-0">Beräknar summorna från ifyllda belopp. Vid ianspråktagande av bundna fonder behöver förslagets summa kontrolleras manuellt.</p>
+        </div>
+      <table>
         <thead v-if="groupedBelopprader[groupIndex].length > 1">
           <tr>
             <th scope="col">
@@ -100,6 +124,7 @@ const groupedBelopprader = groupPrepopulatedSection(belopprader, groups);
           />
         </tbody>
       </table>
+      </template>
     </CommonAccordionItem>
   </CommonAccordion>
 
