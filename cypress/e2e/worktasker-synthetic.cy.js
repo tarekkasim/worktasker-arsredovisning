@@ -495,3 +495,69 @@ describe("Manual result disposition", () => {
     cy.get(".payment-panel [role=alert]").should("contain", "Resultatdisposition: summa föreslagen disposition");
   });
 });
+
+
+describe("Payment bypass regression – fail closed", () => {
+  it("does not trust success URL, pending order, wrong amount or mode, server failure or revoked payment", () => {
+    const orderId = "b".repeat(32);
+    let response = { status: "pending", order_id: orderId, mode: "test", amount: 124875, currency: "sek" };
+    let httpStatus = 200;
+    cy.intercept("POST", "/betalning/", req => {
+      if (req.body.action === "create") {
+        // Even a create response claiming success must not unlock without status.
+        req.reply({ statusCode: 200, body: { status: "paid", order_id: orderId } });
+      } else {
+        expect(req.body.action).to.eq("status");
+        req.reply({ statusCode: httpStatus, body: response });
+      }
+    }).as("gateStatus");
+    cy.visit("/betalning-preview/?worktasker_payment=success#/", {
+      onBeforeLoad(win) {
+        win.sessionStorage.setItem("WorkTaskerOrderTestAccess", "synthetic-only");
+        cy.stub(win, "alert").as("gateAlert");
+        cy.spy(win.URL, "createObjectURL").as("gateBlob");
+      }
+    });
+    cy.contains("button", "Visa exempel", {timeout: 30000}).click();
+    cy.contains("button", "Betalning och kvitto").click();
+    cy.contains("Ingen bekräftad betalning ännu.").should("be.visible");
+    cy.contains("Betalningen är verifierad").should("not.exist");
+    cy.contains("button", "Fortsätt till Stripe").click();
+    cy.wait("@gateStatus");
+    cy.wait("@gateStatus");
+    cy.contains("Ingen betalning har bekräftats.").should("be.visible");
+    cy.get('[aria-label="Stäng"]').filter(":visible").click();
+    cy.contains("button", "Färdigställ inför årsstämma").click();
+    cy.contains("button", "Nästa").click();
+    cy.contains("button", "Nästa", { timeout: 30000 }).should("be.enabled").click();
+    cy.contains("button", "Spara som PDF").click();
+    cy.contains("dialog", "Öppna testkassan").contains("button", "Avbryt").click();
+    cy.contains("PDF-exporten startade inte.").should("be.visible");
+    cy.contains("button", "Nästa").should("be.disabled");
+
+    for (const invalid of [
+      { amount: 1 },
+      { mode: "live" },
+      { order_id: "c".repeat(32) },
+      { currency: "usd" },
+    ]) {
+      cy.then(() => { response = { status: "paid", order_id: orderId, mode: "test", amount: 124875, currency: "sek", ...invalid }; });
+      cy.contains("button", "Spara redigerbar kopia").click();
+      cy.contains("dialog", "Betalningen kunde inte verifieras.").contains("button", "Stäng").click();
+      cy.contains("Kopian sparades inte.").should("be.visible");
+      cy.contains("button", "Nästa").should("be.disabled");
+    }
+    cy.then(() => { httpStatus = 503; });
+    cy.contains("button", "Spara som PDF").click();
+    cy.contains("dialog", /HTTP 503/).contains("button", "Stäng").click();
+    cy.contains("PDF-exporten startade inte.").should("be.visible");
+    cy.contains("button", "Nästa").should("be.disabled");
+    cy.then(() => { httpStatus = 200; response = { status: "revoked", order_id: orderId, mode: "test", amount: 124875, currency: "sek" }; });
+    cy.contains("button", "Spara redigerbar kopia").click();
+    cy.get("@gateAlert").should("have.been.calledWithMatch", /Betalningen har återkallats/);
+    cy.contains("button", "Nästa").should("be.disabled");
+    cy.get("@gateBlob").then(spy => {
+      expect(spy.getCalls().filter(c => ["application/pdf", "application/json", "text/html"].includes(c.args[0]?.type)), "no paid report emitted").to.have.length(0);
+    });
+  });
+});
