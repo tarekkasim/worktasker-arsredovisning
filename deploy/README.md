@@ -1,0 +1,11 @@
+# GitHub → MissHosting (static frontend)
+
+Install `deploy/misshosting-pull.sh` once as `$HOME/.worktasker-deploy.sh` outside all web roots. Cron: `*/5 * * * * /bin/bash "$HOME/.worktasker-deploy.sh" >> "$HOME/.worktasker-deployment.log" 2>&1`. No FTP credentials or hosting secrets are stored in GitHub. Requires bash, curl, unzip, sha256sum, flock and ordinary file permissions.
+
+After the existing GitHub master CI workflow succeeds, the publishing workflow creates a commit-specific prerelease containing verified test/production ZIPs with SHA-256 checksums. It promotes only the test pointer in the separate `deploy-control` branch, and only if the verified SHA remains the latest master. It never writes the production pointer.
+
+The pointers `deploy-targets/test.txt` and `deploy-targets/production.txt` hold either `disabled` or exactly a commit SHA, a space and the ZIP's SHA-256 digest. The puller locks concurrent runs, validates package paths, hash, and embedded build marker, and copies only allowlisted static assets. It will not change config.js, .htaccess, robots, SCB/Stripe PHP, or other server data. Backups are retained privately under .worktasker-deploy/backups. Existing hashed JS assets remain available for sessions already open. Inspect the private log and periodically clean retained backups according to an approved policy.
+
+For production, manually verify the test site's actual build marker and customer flow, obtain the owner's release approval, and then change ONLY production.txt to the same commit SHA and **production** ZIP digest. Production deploys only if test already has that exact commit. To pause, set a pointer to disabled. To release an older version, explicitly repoint test, verify it, and approve the matching production pointer. The script's fixture tests exercise checksum rejection, disabled channels, production gating, and preservation of host config. This pipeline covers the static UI; future PHP/server deployments require their own review and workflow.
+
+The updater has no credentials, does not execute downloaded PHP or shell, and must be kept outside web roots. Keep GitHub account and branch access limited to authorized project maintainers. Do not edit the production pointer automatically.
