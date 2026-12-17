@@ -3,6 +3,9 @@ declare(strict_types=1);
 require __DIR__.'/lib.php';
 function check(bool $ok,string $label): void { if(!$ok)throw new RuntimeException($label);echo "PASS $label\n"; }
 function throws(callable $fn): bool { try{$fn();return false;}catch(Throwable){return true;} }
+check(wt_order_endpoint_mode('/home/account/site/betalning')==='test','test endpoint remains pinned to test');
+check(wt_order_endpoint_mode('/home/account/site/betalning-live')==='live','live endpoint is separate');
+check(throws(fn()=>wt_order_endpoint_mode('/home/account/site/unknown')),'unknown endpoint fails closed');
 $path=tempnam(sys_get_temp_dir(),'wt-order-');
 try {
   // Simulate the original database schema and a pending legacy test order.
