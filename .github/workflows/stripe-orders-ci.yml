@@ -1,0 +1,158 @@
+name: Stripe report orders – verification
+on:
+  push:
+    branches: [master, feature/stripe-orders]
+  pull_request:
+    paths:
+      - 'server/stripe-orders/**'
+      - 'server/scb-lookup/**'
+      - 'server/signing-verify/**'
+      - 'package.json'
+      - 'package-lock.json'
+      - 'src/**'
+      - 'types/env.d.ts'
+      - 'public/**'
+      - 'cypress/**'
+      - 'vite.config.ts'
+      - 'index.html'
+      - '.github/workflows/stripe-orders-ci.yml'
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    env:
+      CYPRESS_INSTALL_BINARY: '0'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.4'
+          extensions: pdo_sqlite, curl
+      - run: |
+          php -l server/stripe-orders/index.php
+          php -l server/stripe-orders/lib.php
+          php -l server/stripe-orders/history.php
+          php server/stripe-orders/test.php
+          php -l server/stripe-test/index.php
+          php -l server/stripe-test/payment.php
+          php server/stripe-test/test.php
+          php -l server/scb-lookup/index.php
+          php -l server/scb-lookup/lib.php
+          php server/scb-lookup/test.php
+      - name: Offline signing integrity tests (synthetic only)
+        run: |
+          python3 -m venv "$RUNNER_TEMP/signing-venv"
+          "$RUNNER_TEMP/signing-venv/bin/pip" install pypdf==6.21.4
+          "$RUNNER_TEMP/signing-venv/bin/python" server/signing-verify/test_verify.py
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+
+      - name: Prepare isolated staging build
+        run: |
+          cp LICENSE LICENSE-ADDITIONAL NOTICE README-WORKTASKER.md dist/
+          printf '%s\n' 'window.config = { VITE_ENV_NAME:"Betaltest", VITE_TEST_MODE:"false", VITE_GREDOR_BACKEND_BASEURL:"/offline-api", VITE_WORKTASKER_PAID_EXPORT:"true", VITE_WORKTASKER_ORDER_MODE:"test" };' > dist/config.js
+          printf '%s\n' 'User-agent: *' 'Disallow: /' > dist/robots.txt
+          printf '%s\n' 'Header set X-Robots-Tag "noindex, nofollow"' > dist/.htaccess
+          mkdir -p dist/scb-lookup
+          cp server/scb-lookup/{index.php,lib.php} dist/scb-lookup/
+          (cd dist && zip -qr ../worktasker-order-stage.zip .)
+          sha256sum worktasker-order-stage.zip > worktasker-order-stage.sha256
+      - name: Synthetic browser regression (no live payments)
+        run: |
+          unset CYPRESS_INSTALL_BINARY
+          npx cypress install
+          mkdir -p "$RUNNER_TEMP/worktasker-http/betalning-preview"
+          cp -a dist/. "$RUNNER_TEMP/worktasker-http/betalning-preview/"
+          python3 -m http.server 4173 --bind 127.0.0.1 --directory "$RUNNER_TEMP/worktasker-http" >"$RUNNER_TEMP/worktasker-http.log" 2>&1 &
+          server_pid=$!
+          trap 'kill "$server_pid" || true' EXIT
+          for i in {1..20}; do curl -fsS http://127.0.0.1:4173/betalning-preview/ -o /dev/null && break; sleep 1; done
+          npx cypress run --browser electron --spec cypress/e2e/worktasker-synthetic.cy.js --config baseUrl=http://127.0.0.1:4173,video=true
+      - name: Render synthetic report to PDF
+        run: |
+          report="$GITHUB_WORKSPACE/cypress/downloads/worktasker-synthetic-report.html"
+          test -s "$report"
+          browser=$(command -v google-chrome || command -v chromium || command -v chromium-browser)
+          "$browser" --headless --no-sandbox --disable-gpu --no-pdf-header-footer --print-to-pdf="$GITHUB_WORKSPACE/cypress/downloads/worktasker-synthetic-report.pdf" "file://$report"
+          test -s cypress/downloads/worktasker-synthetic-report.pdf
+          head -c 5 cypress/downloads/worktasker-synthetic-report.pdf | grep -q '%PDF-'
+          if command -v pdftotext >/dev/null; then
+            pdftotext cypress/downloads/worktasker-synthetic-report.pdf - | grep -qi 'årsredovisning'
+            test -s cypress/downloads/worktasker-synthetic-direct.pdf
+            pdftotext cypress/downloads/worktasker-synthetic-direct.pdf "$RUNNER_TEMP/direct-report.txt"
+            grep -qi 'Resultaträkning' "$RUNNER_TEMP/direct-report.txt"
+            grep -qi 'Årets resultat' "$RUNNER_TEMP/direct-report.txt"
+            grep -qi 'Balansräkning' "$RUNNER_TEMP/direct-report.txt"
+          fi
+      - name: Package verified test and public website builds
+        run: |
+          set -eu
+          for environment in test production; do
+            target="$RUNNER_TEMP/worktasker-$environment"
+            mkdir -p "$target"
+            cp -a dist/. "$target/"
+            # Existing host rules and private payment/configuration are never replaced.
+            rm -f "$target/.htaccess"
+            if [ "$environment" = test ]; then
+              printf '%s\n' 'window.config = { VITE_WORKTASKER_PAID_EXPORT:"false", VITE_WORKTASKER_ORDER_MODE:"test", VITE_ENV_NAME:"TEST – ej produktion", VITE_TEST_MODE:"true", VITE_GREDOR_BACKEND_BASEURL:"/offline-api" };' > "$target/config.js"
+              printf '%s\n' 'User-agent: *' 'Disallow: /' > "$target/robots.txt"
+              for page in index.html verktyg.html landing.html; do
+                sed -i 's|</head>|<meta name="robots" content="noindex, nofollow"></head>|' "$target/$page"
+              done
+            else
+              cp "$target/landing.html" "$target/index.html"
+              cp public/config.js "$target/config.js"
+              printf '%s\n' 'User-agent: *' 'Allow: /' > "$target/robots.txt"
+            fi
+            printf '%s\n' "$GITHUB_SHA" > "$target/worktasker-build.txt"
+            (cd "$target" && zip -qr "$GITHUB_WORKSPACE/worktasker-$environment.zip" .)
+            sha256sum "worktasker-$environment.zip" > "worktasker-$environment.sha256"
+          done
+      - uses: actions/upload-artifact@v4
+        with:
+          name: worktasker-verified-web-builds
+          path: |
+            worktasker-test.zip
+            worktasker-test.sha256
+            worktasker-production.zip
+            worktasker-production.sha256
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: synthetic-browser-evidence
+          path: |
+            cypress/downloads/worktasker-synthetic-report.*
+            cypress/downloads/worktasker-synthetic-direct.pdf
+            cypress/screenshots/
+            cypress/videos/
+          if-no-files-found: ignore
+      - uses: actions/upload-artifact@v4
+        with:
+          name: worktasker-order-stage
+          path: |
+            worktasker-order-stage.zip
+            worktasker-order-stage.sha256
+          if-no-files-found: error
+  package:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/feature/stripe-orders'
+    needs: verify
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: worktasker-order-stage
+      - name: Publish staging-only installation assets
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          sha256sum -c worktasker-order-stage.sha256
+          tag="worktasker-paytest-${GITHUB_SHA:0:12}"
+          gh release create "$tag" worktasker-order-stage.zip worktasker-order-stage.sha256 --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --prerelease --title "WorkTasker – isolerat betaltest" --notes "Testläge. Inte godkänd för riktiga betalningar. Rapportdata stannar i webbläsaren."

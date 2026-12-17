@@ -1,0 +1,14 @@
+name: Stripe checkout test
+on:
+  push:
+    branches:
+      - feature/stripe-test-checkout
+    paths:
+      - 'server/stripe-test/**'
+      - '.github/workflows/stripe-test.yml'
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: php -v && php -l server/stripe-test/index.php && php -l server/stripe-test/payment.php && php -l server/stripe-test/test.php && php server/stripe-test/test.php

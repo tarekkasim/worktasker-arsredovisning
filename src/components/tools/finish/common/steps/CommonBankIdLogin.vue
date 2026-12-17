@@ -71,7 +71,7 @@ onBeforeUnmount(() => {
 
       <p>
         Obs: I syfte att förhindra spam tillåter vi maximalt 10 legitimeringar
-        per person och vecka. Ditt personnummer kommer att sparas på Gredors
+        per person och vecka. Ditt personnummer kommer att sparas på WorkTaskers
         servrar i 7 dygn dels för att vi ska kunna kontrollera detta, och dels
         så att du under denna period inte ska behöva legitimera dig på nytt
         varje gång.

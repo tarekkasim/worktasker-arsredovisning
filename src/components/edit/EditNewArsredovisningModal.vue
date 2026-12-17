@@ -51,6 +51,50 @@ const sieMessages = ref<string[]>([]);
 const currentStep = ref<"sie-import" | "foretagsuppgifter">("sie-import");
 const orgnrValidationStatus = ref<OrgnrValidationStatus>("awaiting_input");
 const busy = ref<boolean>(false);
+const lookupBusy = ref(false);
+const lookupMessage = ref("");
+const lookupName = ref("");
+const lookupNumber = ref("");
+const normalizedOrg = () => arsredovisning.value.foretagsinformation.organisationsnummer.replace(/-/g,"");
+watch(normalizedOrg, (number) => {
+  if (lookupNumber.value && lookupNumber.value !== number) {
+    if (arsredovisning.value.foretagsinformation.foretagsnamn === lookupName.value)
+      arsredovisning.value.foretagsinformation.foretagsnamn = "";
+    lookupName.value = "";
+    lookupNumber.value = "";
+    lookupMessage.value = "";
+  }
+});
+async function lookupCompany() {
+  if (lookupBusy.value || orgnrValidationStatus.value !== "ok") return;
+  const number = normalizedOrg();
+  lookupBusy.value = true;
+  lookupMessage.value = "";
+  try {
+    const response = await fetch(new URL("scb-lookup/", window.location.href), {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ orgnr: number }), cache: "no-store",
+      credentials: "same-origin", signal: AbortSignal.timeout(10000),
+    });
+    if (number !== normalizedOrg()) return;
+    if (response.status === 404) {
+      lookupMessage.value = "Företaget hittades inte hos SCB. Ange företagsnamnet manuellt.";
+      return;
+    }
+    if (!response.ok) throw new Error("lookup");
+    const result = await response.json() as { namn?: unknown };
+    if (typeof result.namn !== "string" || !result.namn.trim() || result.namn.length>512)
+      throw new Error("lookup");
+    if (number !== normalizedOrg()) return;
+    lookupName.value = result.namn;
+    lookupNumber.value = number;
+    lookupMessage.value = "Företagsnamn hämtat från SCB. Kontrollera att det stämmer.";
+    if (!arsredovisning.value.foretagsinformation.foretagsnamn)
+      arsredovisning.value.foretagsinformation.foretagsnamn = result.namn;
+  } catch {
+    lookupMessage.value = "SCB-uppslagning är tillfälligt otillgänglig. Du kan fortsätta manuellt.";
+  } finally { lookupBusy.value = false; }
+}
 
 const { showMessageModal } = useModalStore();
 /**
@@ -210,54 +254,46 @@ watch(sieFile, () => {
     show-close-button
     title="Ny årsredovisning"
   >
-    <div class="limit-width">
+    <div class="limit-width create-report">
       <CommonWizardSteps
-        :steps="['SIE-import', 'Företagsuppgifter']"
+        :steps="['Bokföring', 'Företag']"
         :current-step-number="currentStep === 'sie-import' ? 1 : 2"
       />
 
       <template v-if="currentStep === 'sie-import'">
-        <h5>Importera bokföring (frivilligt)</h5>
-
-        <p>
-          Har du en SIE-fil från ditt bokföringssystem kan du importera den för
-          att få resultaträkningen, balansräkningen och delar av
-          förvaltningsberättelsen ifyllda automatiskt. Om SIE-filen innehåller
-          ett organisationsnummer fylls även det i automatiskt.
-        </p>
-
-        <p>
-          Efter import bör du kontrollera att fälten blev korrekt ifyllda samt
-          fylla i de uppgifter som återstår – oftast delar av
-          förvaltningsberättelsen och noterna.
-        </p>
-
+        <h5>Hur vill du börja?</h5>
+        <p>Välj en SIE-fil från ditt bokföringsprogram så fyller vi i resultat, balans och delar av förvaltningsberättelsen.</p>
         <CommonFileInput
+          drag-and-drop-text-override="Dra och släpp din SIE-fil här"
           v-model="sieFile"
           :allowed-file-extensions="['.se', '.si', '.sie']"
           :disabled="busy"
           data-testid="new-arsredovisning-sie-file-input"
           allow-delete
         />
+        <p class="manual-hint"><strong>Ingen SIE-fil?</strong> Välj <strong>Fyll i själv</strong> för att börja med en tom årsredovisning.</p>
       </template>
 
       <template v-else>
+        <div v-if="sieFile" class="import-result" role="status"><i class="bi bi-check-circle-fill" aria-hidden="true"></i> Bokföring importerad från {{ sieFile.name }}</div>
         <h5>Organisationsnummer</h5>
-
-        <p>
-          Skriv in företagets organisationsnummer. Fyll därefter i eller kontrollera namnet och räkenskapsåren under Grunduppgifter. Automatisk hämtning från Bolagsverket är inte ansluten.
-        </p>
-
+        <p>{{ sieFile ? "Kontrollera att numret stämmer med företaget i filen." : "Ange aktiebolagets organisationsnummer med tio siffror." }}</p>
         <CommonOrgnrInput
           v-model.trim="arsredovisning.foretagsinformation.organisationsnummer"
           data-testid="new-arsredovisning-modal-orgnr"
           :disabled="busy"
-          placeholder="Skriv företagets organisationsnummer här…"
+          placeholder="XXXXXX-XXXX"
           class="orgnr-input"
           @validation-status-change="
             (validationStatus) => (orgnrValidationStatus = validationStatus)
           "
         />
+        <button type="button" class="btn btn-outline-primary mt-3" :disabled="busy || lookupBusy || orgnrValidationStatus !== 'ok'" @click="lookupCompany">
+          {{ lookupBusy ? "Hämtar företagsnamn…" : "Hämta företagsnamn från SCB" }}
+        </button>
+        <p v-if="lookupMessage" role="status" class="small mt-2 mb-1">{{ lookupMessage }}</p>
+        <p v-if="lookupName" class="fw-semibold mt-2 mb-1">{{ lookupName }}</p>
+        <p class="manual-hint">Efter <strong>Skapa</strong> kan du kontrollera företagsnamn och räkenskapsår under <strong>Grunduppgifter</strong>.</p>
       </template>
     </div>
 
@@ -266,10 +302,10 @@ watch(sieFile, () => {
       :next-button-disabled="busy"
       :next-button-text="
         busy
-          ? 'Vänta – arbetar…'
+          ? 'Läser in filen…'
           : sieFile != null
             ? 'Nästa'
-            : 'Hoppa över import'
+            : 'Fyll i själv'
       "
       previous-button-hidden
       @go-to-next-step="currentStep = 'foretagsuppgifter'"
@@ -278,12 +314,12 @@ watch(sieFile, () => {
     <CommonWizardButtons
       v-else
       :next-button-disabled="
-        busy ||
+        busy || lookupBusy ||
         (orgnrValidationStatus !== 'ok' &&
           orgnrValidationStatus !== 'likely_not_aktiebolag')
       "
-      :next-button-text="busy ? 'Vänta – arbetar…' : 'Skapa'"
-      :previous-button-disabled="busy"
+      :next-button-text="busy ? 'Skapar årsredovisning…' : 'Skapa'"
+      :previous-button-disabled="busy || lookupBusy"
       @go-to-previous-step="currentStep = 'sie-import'"
       @go-to-next-step="createArsredovisning"
     />
@@ -294,10 +330,13 @@ watch(sieFile, () => {
 @import "@/assets/_variables.scss";
 
 .limit-width {
-  width: var(--bs-modal-width, 500px);
+  width: min(100%, 36rem); min-width:0; color:#36567e;
+  h5 { color:#133d85; font-weight:750; font-size:1.45rem; letter-spacing:-.03em; }
+  .manual-hint { margin:1.2rem 0 0; font-size:.9rem; line-height:1.55; }
+  .import-result { color:#086759; background:#e2f8f2; padding:.9rem; border-radius:12px; margin-bottom:1.2rem; overflow-wrap:anywhere; }
 }
 
 :deep(.orgnr-input) {
-  width: 75%;
+  width: 100%;
 }
 </style>

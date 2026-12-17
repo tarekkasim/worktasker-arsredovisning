@@ -4,6 +4,7 @@
  * missa.
  */
 
+import { unchangedTaxResult } from "@/util/reportChecks.ts";
 import CommonWizardButtons, {
   type CommonWizardButtonsEmits,
 } from "@/components/common/CommonWizardButtons.vue";
@@ -135,18 +136,26 @@ const beloppraderWithNonexistingNoter = computed(() => {
 <template>
   <div>
     <CommonModalSubtitle>
-      Steg {{ currentStepNumber }}/{{ numSteps }}: Glöm inte…
+      Steg {{ currentStepNumber }}/{{ numSteps }}: Granska årsredovisningen
     </CommonModalSubtitle>
 
     <div>
+      <aside class="alert alert-warning" aria-label="Skattekontroll">
+        <strong>Kontrollera årets skatt</strong>
+        <p v-if="unchangedTaxResult(arsredovisning)" class="my-1">
+          Resultatet före skatt är positivt och lika stort som årets resultat.
+          Det kan vara korrekt. Kontrollera varför beloppen är lika.
+        </p>
+        <p class="mb-0">Jämför skatten i resultaträkningen med bokslutet och skatteberäkningen.
+          Om något saknas, rätta underlaget innan du fortsätter. WorkTasker beräknar inte bolagsskatten här.</p>
+      </aside>
       <p>
-        Innan du går vidare vill vi bara påminna om ett par detaljer som kan
-        vara lätta att missa! Glöm inte att kontrollera…
+        Kontrollera även följande uppgifter innan du går vidare.
       </p>
 
       <ul>
         <li>
-          …att alla noter är korrekt kopplade, om de ska ha någon koppling
+          Att alla noter är korrekt kopplade, om de ska ha någon koppling
           <ul data-testid="finalize-reminder-noter-connections-list">
             <li
               v-for="resultForNot in noterConnections"
@@ -170,7 +179,7 @@ const beloppraderWithNonexistingNoter = computed(() => {
           </ul>
         </li>
         <li>
-          …att fastställandedatum för årsredovisningen och underskriftsdatumen
+          Att fastställandedatum för årsredovisningen och underskriftsdatumen
           stämmer. Du har fyllt i:
           <ul data-testid="finalize-reminder-redovisningsinformation-list">
             <li>

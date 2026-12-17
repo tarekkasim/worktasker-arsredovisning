@@ -1,4 +1,5 @@
 <script lang="ts" setup>
+import { unlockReport } from "@/util/reportFile.ts";
 /**
  * Applikationens sidhuvud inklusive huvudmeny.
  */
@@ -19,9 +20,11 @@ import EditNewArsredovisningModal from "@/components/edit/EditNewArsredovisningM
 import type { ComponentExposed } from "vue-component-type-helpers";
 import { Dropdown } from "bootstrap";
 import { useModalStore } from "@/components/common/composables/useModalStore.ts";
-import { formatDateForFilename } from "@/util/formatUtils.ts";
-import { printDocument } from "@/util/documentUtils.ts";
+import { askPassword, reportFilename, serializeReport } from "@/util/reportFile.ts";
+import { downloadAnnualPdf } from "@/util/annualPdf.ts";
+import { ensureWorkTaskerExport } from "@/util/worktaskerPayment.ts";
 
+defineEmits<{ home: [] }>();
 const props = defineProps<{
   /** Valfri sidrubrik. */
   pageTitle?: string;
@@ -32,8 +35,6 @@ const props = defineProps<{
 
 /** Årsredovisningen som redigeras i applikationen. */
 const arsredovisning = defineModel<Arsredovisning>("arsredovisning");
-
-const emit = defineEmits<{ home: [] }>();
 
 const environmentName = getConfigValue("VITE_ENV_NAME");
 
@@ -52,23 +53,25 @@ async function showNewArsredovisningModal() {
 
 // Öppna/Spara
 async function importFile() {
-  const file = await requestOpenFile(".gredorutkast,.gredorfardig");
+  const file = await requestOpenFile(".wtutkast,.wtkopia,.gredorutkast,.gredorfardig");
   const json = await file?.text();
   if (json) {
     try {
-      const arsredovisningInput = parseGredorFile<Arsredovisning>(json, [
+      const unlocked = await unlockReport(json);
+      if (unlocked === undefined) { return; }
+      const arsredovisningInput = parseGredorFile<Arsredovisning>(unlocked, [
         "arsredovisning_utkast",
         "arsredovisning_fardig",
       ]).data;
       upgradeArsredovisningObject(arsredovisningInput);
       arsredovisning.value = arsredovisningInput;
     } catch {
-      showMessageModal("Filen är ogiltig och kan inte öppnas.");
+      showMessageModal("Filen kunde inte öppnas. Kontrollera lösenordet om filen är skyddad. Välj ett utkast eller en kopia från WorkTasker.");
     }
   }
 }
 
-function exportFile() {
+async function exportFile(protectedFile = false) {
   if (!arsredovisning.value) {
     throw new Error("arsredovisning is not defined");
   }
@@ -79,12 +82,14 @@ function exportFile() {
     data: arsredovisning.value,
   };
 
-  const filename =
-    getConfigValue("VITE_IS_CYPRESS") == "true"
-      ? "Arsredovisning.gredorutkast" // För enklare testning
-      : `Arsredovisning_${formatDateForFilename(new Date())}.gredorutkast`;
-
-  requestSaveFile(JSON.stringify(dataContainer), filename, "application/json");
+  const password = protectedFile ? await askPassword(true) : undefined;
+  if (protectedFile && password === undefined) return;
+  try {
+    const json = await serializeReport(dataContainer, password);
+    requestSaveFile(json, reportFilename(dataContainer.data, true), "application/json");
+  } catch {
+    showMessageModal("Utkastet kunde inte sparas. Försök igen i en uppdaterad webbläsare.");
+  }
 }
 
 // Utskrift
@@ -100,12 +105,15 @@ async function print() {
     return;
   }
 
+  if (!arsredovisning.value || !(await ensureWorkTaskerExport(arsredovisning.value))) return;
   isPrinting.value = true;
   try {
     const ixbrl = await props.getIxbrlForPreview();
     if (ixbrl) {
-      printDocument(ixbrl);
+      await downloadAnnualPdf(ixbrl, arsredovisning.value);
     }
+  } catch {
+    showMessageModal("PDF-filen kunde inte skapas. Prova igen via Färdigställ inför årsstämma.");
   } finally {
     isPrinting.value = false;
     if (moreDropdownToggle.value) {
@@ -126,6 +134,7 @@ async function exportIXBRL() {
     return;
   }
 
+  if (!arsredovisning.value || !(await ensureWorkTaskerExport(arsredovisning.value))) return;
   isExportingIXBRL.value = true;
 
   try {
@@ -146,13 +155,8 @@ async function exportIXBRL() {
   >
     <div class="site-title">
       <h1>
-        <a
-          class="worktasker-brand"
-          href="#/"
-          aria-label="WorkTasker Årsredovisning – till startsidan"
-          title="Till startsidan"
-          @click="emit('home')"
-        >
+        <button v-if="getIxbrlForPreview" type="button" class="home-button" @click="$emit('home')">Startsida</button>
+        <a class="worktasker-brand" href="./#/" aria-label="WorkTasker Årsredovisning – till startsidan" title="Till startsidan">
           <span class="brand-mark" aria-hidden="true">W</span>
           <span class="brand-text"><strong>WorkTasker</strong><small>Årsredovisning</small></span>
         </a>
@@ -179,10 +183,11 @@ async function exportIXBRL() {
           </button>
           <button
             id="saveArsredovisningBtn"
+            title="Spara på datorn. Välj Öppna här högst upp för att fortsätta senare."
             class="btn btn-primary"
-            @click="exportFile"
+            @click="exportFile()"
           >
-            <i class="bi bi-floppy"></i>Spara som fil
+            <i class="bi bi-floppy"></i>Spara utkast
           </button>
         </div>
         <div class="dropdown">
@@ -198,6 +203,7 @@ async function exportIXBRL() {
             Mer…
           </button>
           <ul class="dropdown-menu">
+            <li><button type="button" class="dropdown-item" @click="exportFile(true)">Spara lösenordsskyddat utkast</button></li>
             <li>
               <a
                 :role="!isPrinting ? 'button' : 'status'"
@@ -207,7 +213,7 @@ async function exportIXBRL() {
               >
                 <template v-if="!isPrinting">
                   <i v-if="!isPrinting" class="bi bi-printer"></i>
-                  Skriv ut / Spara till PDF
+                  Ladda ner årsredovisning (PDF)
                 </template>
                 <template v-else>
                   <div class="spinner-border"></div>
@@ -278,11 +284,13 @@ header {
 
     .worktasker-brand {
       text-decoration: none;
+      &:hover strong { text-decoration: underline; }
+      &:focus-visible { outline: 3px solid #3476cf; outline-offset: 3px; }
       display: flex;
       align-items: center;
       gap: 0.65rem;
       white-space: nowrap;
-      color: #00102e;
+      color: #164493;
       .brand-mark {
         display: grid;
         place-items: center;
@@ -291,7 +299,7 @@ header {
         height: 3rem;
         border-radius: 0.7rem;
         background: #ffd00a;
-        color: #00102e;
+        color: #164493;
         font-weight: 800;
       }
       .brand-text {
@@ -364,6 +372,23 @@ header {
       width: fit-content;
       margin-left: auto;
     }
+  }
+}
+
+.home-button { background: white; color: #184fae; font-size: .93rem; border: 1px solid #cad6e4; padding: .55rem; border-radius: .55rem; margin-right: .7rem; }
+@media (max-width: 1239px) {
+  header:not(.has-page-title) {
+    padding: .3rem;
+    .site-title { flex-direction: column; min-width: 0; width: 100%; }
+    h1 { justify-content: space-between; flex-wrap: wrap; }
+    h1 .environment { font-size: .8rem; left: 0; top: 0; }
+    h1 .environment:after { display: none; }
+    h1 .worktasker-brand .brand-mark { width: 2rem; height: 2rem; font-size: 1rem; }
+    h1 .worktasker-brand .brand-text { font-size: .95rem; }
+    .menu { margin: .4rem 0 0; padding: 0; border: none; flex-wrap: wrap; gap: .25rem !important; }
+    #openAndSaveArsredovisningBtns { display: contents; }
+    .menu .btn { padding: .3rem .44rem; font-size: .84rem; min-height: 44px; }
+    .menu > button, .menu > div > button { flex: 1; }
   }
 }
 </style>

@@ -8,7 +8,7 @@
  * validering och nedladdning av nödvändiga filer.
  */
 
-import { onBeforeUnmount, onMounted, ref } from "vue";
+import { onBeforeUnmount, onMounted, provide, ref, watch } from "vue";
 import type { Arsredovisning } from "@/model/arsredovisning/Arsredovisning.ts";
 import FinalizeDownloadReport from "@/components/tools/finish/finalize/steps/FinalizeDownloadReport.vue";
 import type { ComponentExposed } from "vue-component-type-helpers";
@@ -29,6 +29,17 @@ const props = defineProps<{
   modal?: ComponentExposed<typeof CommonModal>;
 }>();
 
+// Keep invitations in this wizard only, separate from saved report data.
+const invitations = ref({ link: "", people: [] as { name: string; email: string }[] });
+watch(() => JSON.stringify([props.arsredovisning.id, props.arsredovisning.redovisningsinformation.underskrifter.map(person => [person.tilltalsnamn, person.efternamn])]), () => {
+  const people = props.arsredovisning.redovisningsinformation.underskrifter.map(person => ({
+    name: [person.tilltalsnamn, person.efternamn].filter(Boolean).join(" "),
+    email: "",
+  }));
+  invitations.value = { link: "", people: people.length ? people : [{ name: "", email: "" }] };
+}, { immediate: true });
+provide("worktasker-invitations", invitations);
+
 /** Att-åtgärda-lista där fel/varningar kan läggas till av denna komponent. */
 const todoList = defineModel<TodoList>("todoList", {
   required: true,
@@ -37,9 +48,63 @@ const todoList = defineModel<TodoList>("todoList", {
 const ixbrl = ref<string | null>(null);
 const hasDownloadedGredorfardig = ref<boolean>(false);
 const hasDownloadedPdf = ref<boolean>(false);
+const originalHash = ref("");
+watch(() => JSON.stringify({ ...props.arsredovisning, gredorState: undefined }), () => {
+  originalHash.value = "";
+});
 
 const numSteps = 5;
 const currentStep = ref<"reminder" | "gredorValidation" | "downloadGredor" | "downloadReport" | "finish">("reminder");
+
+
+ // Remember only the current report version and wizard step in this tab.
+ // No signed PDF, invitation URL or email address is written to storage.
+const signingResumeKey = "WorkTaskerFreeSigningV1:" + location.pathname;
+async function signingVersion() {
+  const snapshot = { ...props.arsredovisning, gredorState: undefined };
+  const bytes = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(JSON.stringify(snapshot)));
+  return Array.from(new Uint8Array(bytes), value => value.toString(16).padStart(2, "0")).join("");
+}
+async function rememberSigning() {
+  try {
+    const version = await signingVersion();
+    if (currentStep.value === "finish") {
+      sessionStorage.setItem(signingResumeKey, version);
+      if (originalHash.value) sessionStorage.setItem(signingResumeKey + ":original", JSON.stringify({ version, hash: originalHash.value }));
+      else sessionStorage.removeItem(signingResumeKey + ":original");
+    }
+  } catch {
+    // The signing workflow still works if browser storage is unavailable.
+  }
+}
+function clearSigningResume() {
+  try { sessionStorage.removeItem(signingResumeKey); sessionStorage.removeItem(signingResumeKey + ":original"); } catch { /* optional storage */ }
+}
+async function resumeSigning() {
+  try {
+    const remembered = sessionStorage.getItem(signingResumeKey);
+    if (!remembered) return;
+    if (remembered !== await signingVersion()) {
+      clearSigningResume();
+      return;
+    }
+    if (currentStep.value !== "reminder") return;
+    const reference = JSON.parse(sessionStorage.getItem(signingResumeKey + ":original") || "null");
+    if (reference?.version === remembered && typeof reference.hash === "string" && /^[a-f0-9]{64}$/.test(reference.hash)) originalHash.value = reference.hash;
+    hasDownloadedGredorfardig.value = true;
+    hasDownloadedPdf.value = true;
+    currentStep.value = "finish";
+  } catch { /* optional storage */ }
+}
+function goToSigning() {
+  currentStep.value = "finish";
+  void rememberSigning();
+}
+function leaveSigning() {
+  clearSigningResume();
+  props.modal?.hide();
+}
+onMounted(() => { void resumeSigning(); });
 
 // Generering av iXBRL - sker i bakgrunden
 const renderMain = ref<ComponentExposed<typeof RenderMain>>();
@@ -50,17 +115,19 @@ const { tryGenerateIXBRLInInterval } = useIXBRLGenerator({
   ixbrlOutput: ixbrl,
 });
 let reportGeneratorIntervalId: number | undefined;
+let reportGeneratorTimeoutId: ReturnType<typeof setTimeout> | undefined;
 onMounted(() => {
   ixbrl.value = null;
 
   // Timeout så att förhandsgranskningen hinner ladda in innan vi skapar iXBRL
-  setTimeout(async () => {
+  reportGeneratorTimeoutId = setTimeout(() => {
     // Konvertera renderad HTML till iXBRL
     reportGeneratorIntervalId = tryGenerateIXBRLInInterval();
   }, 250);
 });
 
 onBeforeUnmount(() => {
+  if (reportGeneratorTimeoutId != null) clearTimeout(reportGeneratorTimeoutId);
   if (reportGeneratorIntervalId != null) {
     clearInterval(reportGeneratorIntervalId);
   }
@@ -68,6 +135,7 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
+  <div class="finalize-wizard-content">
   <div hidden>
     <RenderMain
       ref="renderMain"
@@ -75,6 +143,12 @@ onBeforeUnmount(() => {
       :show-faststallelseintyg="false"
     />
   </div>
+  <div class="final-progress" aria-hidden="true">
+    <span v-for="(key, i) in ['reminder','gredorValidation','downloadGredor','downloadReport','finish']" :key="key"
+      :class="{ reached: i <= ['reminder','gredorValidation','downloadGredor','downloadReport','finish'].indexOf(currentStep) }"></span>
+  </div>
+  <Suspense :key="currentStep">
+    <div class="finalize-step">
   <FinalizeReminder
     v-if="currentStep === 'reminder'"
     :arsredovisning="arsredovisning"
@@ -107,23 +181,32 @@ onBeforeUnmount(() => {
   <FinalizeDownloadReport
     v-if="currentStep === 'downloadReport' && ixbrl != null"
     v-model:has-downloaded-pdf="hasDownloadedPdf"
+    v-model:original-hash="originalHash"
+    :arsredovisning="arsredovisning"
     :current-step-number="4"
     :ixbrl="ixbrl"
     :num-steps="numSteps"
     class="limit-width"
     @go-to-previous-step="currentStep = 'downloadGredor'"
-    @go-to-next-step="currentStep = 'finish'"
+    @go-to-next-step="goToSigning"
   />
   <FinalizeFinish
     v-if="currentStep === 'finish'"
+    :original-hash="originalHash"
     :arsredovisning="arsredovisning"
     :current-step-number="5"
     :ixbrl="ixbrl"
     :num-steps="numSteps"
     class="limit-width"
-    @go-to-previous-step="currentStep = 'downloadReport'"
-    @go-to-next-step="modal?.hide()"
+    @go-to-previous-step="clearSigningResume(); currentStep = 'downloadReport'"
+    @go-to-next-step="leaveSigning"
   />
+    </div>
+    <template #fallback>
+      <p role="status" class="limit-width">Laddar steget…</p>
+    </template>
+  </Suspense>
+  </div>
 </template>
 
 <style lang="scss" scoped>
@@ -131,7 +214,10 @@ onBeforeUnmount(() => {
   max-height: 100%;
 }
 
-.limit-width {
-  width: var(--bs-modal-width, 500px);
+.limit-width, .finalize-step, .finalize-wizard-content {
+  width:100%; min-width:0;
 }
+.final-progress { display:flex;gap:.4rem; margin-bottom:1rem;flex:none; }
+.final-progress span { height:6px; flex:1; border-radius:8px; background:#dce9fa; }
+.final-progress span.reached { background:#178a82; }
 </style>

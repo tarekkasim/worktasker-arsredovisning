@@ -111,7 +111,7 @@ export async function convertVueHTMLToiXBRL(
   // Skapa slutlig HTML
   doc.head.innerHTML += `
       <meta http-equiv="content-type" content="text/html; charset=UTF-8" />
-      <meta name="programvara" content="Gredor" />
+      <meta name="programvara" content="WorkTasker" />
       <meta name="programversion" content="${getAppFullVersion()}" />
       <title>${escapeXHTML(title)}</title>
       <style type="text/css">${rulesCss}</style>
@@ -168,11 +168,13 @@ export async function convertVueHTMLToiXBRL(
 export function printDocument(doc: string) {
   const printWindow = window.open("", "", "popup,width=800,height=800");
   if (!printWindow) {
-    return;
+    window.alert('Utskriftsfönstret kunde inte öppnas. Tillåt popupfönster för den här sidan och försök igen.');
+    return false;
   }
 
   /* eslint-disable no-useless-escape */
-  const htmlToWrite = `${doc}
+  const printHtml = doc.replace("</head>", "<style>@media print { .signatures-container .signature { visibility: hidden; } .signatures-container .name { border-top: 1px solid #546675; margin-top: 2rem; } }</style></head>");
+  const htmlToWrite = `${printHtml}
   <script type="text/javascript">
     window.onafterprint = () => setTimeout(window.close, 500);
     setTimeout(() => {
@@ -185,6 +187,7 @@ export function printDocument(doc: string) {
   printWindow.document.open();
   printWindow.document.write(htmlToWrite);
   printWindow.document.close();
+  return true;
 }
 
 /**
@@ -345,7 +348,14 @@ async function getFontReferencesInDocument(fontFamilyWhitelist: string[]) {
         // Konvertera till base64
         const urlMatches = new RegExp(/\(([^)]+)\)/).exec(src.split(",")[0]);
         const url = urlMatches ? urlMatches[1].replace(/"/g, "") : "";
-        const response = await fetch(url);
+        if (!url) {
+          continue;
+        }
+        // Font URLs in a stylesheet are relative to that stylesheet, not the page.
+        const response = await fetch(new URL(url, styleSheet.href || document.baseURI));
+        if (!response.ok) {
+          throw new Error(`Could not load report font (${response.status})`);
+        }
         const blob = await response.blob();
         const srcBase64 = await new Promise<string>((resolve, reject) => {
           const reader = new FileReader();
@@ -381,24 +391,34 @@ async function getFontReferencesInDocument(fontFamilyWhitelist: string[]) {
  * annars false
  */
 function isValidStyleSheetForDocument(sheet: CSSStyleSheet) {
-  if (
-    !(sheet.ownerNode instanceof Element) ||
-    !(
-      sheet.ownerNode.attributes.getNamedItem("data-vite-dev-id") ||
-      sheet.ownerNode.attributes
-        .getNamedItem("href")
-        ?.value?.toString()
-        .startsWith("/assets/")
-    )
-  ) {
-    // Ej våran CSS - kan vara extern eller injicerad från tillägg
+  const owner = sheet.ownerNode;
+  if (!(owner instanceof Element)) {
     return false;
   }
 
-  if (!sheet.cssRules) {
-    // Händer ibland med injicerad CSS från webbläsartillägg, t.ex. DarkReader
-    // Obs: Detta måste kontrolleras efter att vi har kollat att det inte är
-    // extern CSS, annars kan säkerhets-exceptions uppstå
+  // Vite's relative base ("./") emits ./assets/... in production, including
+  // deployments under /betalning-preview/. Resolve before checking ownership.
+  const href = owner.getAttribute("href");
+  if (!owner.hasAttribute("data-vite-dev-id")) {
+    if (!href) {
+      return false;
+    }
+    const assetsRoot = new URL("assets/", document.baseURI);
+    const stylesheet = new URL(href, document.baseURI);
+    if (
+      stylesheet.origin !== assetsRoot.origin ||
+      !stylesheet.pathname.startsWith(assetsRoot.pathname)
+    ) {
+      return false;
+    }
+  }
+
+  // CSSOM may throw for inaccessible stylesheets even when URL checks pass.
+  try {
+    if (!sheet.cssRules) {
+      return false;
+    }
+  } catch {
     return false;
   }
 

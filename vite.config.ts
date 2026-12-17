@@ -1,3 +1,4 @@
+import { copyFileSync, readFileSync, writeFileSync } from "node:fs";
 import { execSync } from "node:child_process";
 import { fileURLToPath, URL } from "node:url";
 import { resolve } from "path";
@@ -20,6 +21,30 @@ export default defineConfig({
     __APP_VERSION__: appVersion,
   },
   plugins: [
+    {
+      name: "worktasker-public-home",
+      apply: "build",
+      writeBundle({ dir }) {
+        if (!dir) return;
+        // The sandbox still starts in the editor. Publish landing.html as
+        // index.html on the public domain, keeping the editor at verktyg.html.
+        copyFileSync(resolve(dir, "index.html"), resolve(dir, "verktyg.html"));
+        const home = readFileSync(resolve(dir, "priser/index.html"), "utf8")
+          .replaceAll('href="../', 'href="./')
+          .replace("<title>Priser – WorkTasker Årsredovisning</title>", "<title>WorkTasker Årsredovisning</title>")
+          .replace("</head>", `<script>
+            function forwardReportRoute() {
+              if (location.hash.startsWith("#/") && location.hash !== "#/" ||
+                  new URLSearchParams(location.search).has("worktasker_payment")) {
+                location.replace("./verktyg.html" + location.search + location.hash);
+              }
+            }
+            forwardReportRoute();
+            window.addEventListener("hashchange", forwardReportRoute);
+          </script></head>`);
+        writeFileSync(resolve(dir, "landing.html"), home);
+      },
+    },
     vue({
       template: {
         compilerOptions: {

@@ -1,7 +1,7 @@
 <script lang="ts" setup>
 /**
  * En komponent för att visa villkor för inlämning av årsredovisning med
- * Gredor.
+ * WorkTasker.
  */
 
 import { ref } from "vue";
@@ -21,16 +21,16 @@ const userAgreed = ref<boolean>(false);
 <template>
   <div>
     <CommonModalSubtitle>
-      Steg {{ currentStepNumber }}/{{ numSteps }}: Information från Gredor
+      Steg {{ currentStepNumber }}/{{ numSteps }}: Information från WorkTasker
     </CommonModalSubtitle>
 
     <div>
       <p>
-        Gredor är ett gratisverktyg. I slutet av flödet kommer din
+        WorkTasker är ett gratisverktyg. I slutet av flödet kommer din
         årsredovisning att laddas upp till Bolagsverket i iXBRL-format, ett
         speciellt format som används för bland annat årsredovisningar och ska
         motsvara det som har visats i förhandsgranskningen tidigare i flödet. Vi
-        som utvecklar Gredor har testat verktyget noggrant för att minimera
+        som utvecklar WorkTasker har testat verktyget noggrant för att minimera
         risken för att något ska bli fel då, men tänk på att vi inte lämnar
         några garantier.
       </p>
@@ -47,7 +47,7 @@ const userAgreed = ref<boolean>(false);
               type="checkbox"
             />
             <label class="form-check-label" for="gredorAgreementCheck"
-              >Jag godkänner Gredors villkor
+              >Jag godkänner WorkTaskers villkor
             </label>
           </div>
         </div>

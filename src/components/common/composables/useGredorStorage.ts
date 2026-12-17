@@ -1,4 +1,5 @@
 import { ref, type Ref } from "vue";
+import { getConfigValue } from "@/util/configUtils.ts";
 import { type StorageLike, useStorage, watchDeep } from "@vueuse/core";
 
 // Fält som sparas i localStorage
@@ -17,6 +18,11 @@ const sessionStores = [
 
 type Store = (typeof localStores)[number] | (typeof sessionStores)[number];
 
+// Staging shares the production origin; never reuse an actual customer draft.
+function storageKey(store: Store): string {
+  return getConfigValue("VITE_WORKTASKER_ORDER_MODE") === "test" ? `WorkTaskerStage:${store}` : store;
+}
+
 /**
  * Typ som bör användas i useGredorStorage och useGredorHighPerformanceStorage
  * för att wrappa andra typer som inte serialiseras och deserialiseras korrekt
@@ -34,7 +40,7 @@ export type WrappedType<T> = { wrappedValue: T };
  * @returns Fältet som en Vue-ref
  */
 export function useGredorStorage<T>(store: Store, defaultValue: T): Ref<T> {
-  return useStorage(store, defaultValue, getStorage(store));
+  return useStorage(storageKey(store), defaultValue, getStorage(store));
 }
 
 /**
@@ -65,9 +71,9 @@ export function useGredorHighPerformanceStorage<T>(
   const storage = getStorage(store);
 
   // Hämta eventuellt sparat värde (eller sätt default) och skapa ref
-  const existingStorageItem = localStorage.getItem(store);
+  const existingStorageItem = storage.getItem(storageKey(store));
   if (existingStorageItem == null) {
-    storage.setItem(store, JSON.stringify(defaultValue));
+    storage.setItem(storageKey(store), JSON.stringify(defaultValue));
   }
 
   let storageItemRef;
@@ -83,12 +89,12 @@ export function useGredorHighPerformanceStorage<T>(
 
   // Lyssna på förändringar i applikationen och spara dem
   watchDeep(storageItemRef, (newValue) => {
-    storage.setItem(store, JSON.stringify(newValue));
+    storage.setItem(storageKey(store), JSON.stringify(newValue));
   });
 
   // Ladda in förändringar i storage när sidan får fokus
   const focusChangeListener = () => {
-    const updatedItem = localStorage.getItem(store);
+    const updatedItem = storage.getItem(storageKey(store));
     if (updatedItem != null) {
       const parsedUpdatedItem = JSON.parse(updatedItem);
       if (options?.preloadCallback) {

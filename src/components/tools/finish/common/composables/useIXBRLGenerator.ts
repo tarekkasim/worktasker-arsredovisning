@@ -54,7 +54,7 @@ function tryGenerateIXBRLInInterval(args: Args) {
         showMessageModal(
           `Det gick inte att skapa dokumentet.
           
-                Skulle felet fortsatt uppstå, mejla gredor@potatiz.com och uppge följande felmeddelande: ${errorDetails}`,
+                Skulle felet fortsatt uppstå, mejla info@worktasker.se och uppge följande felmeddelande: ${errorDetails}`,
           "Fel",
         );
       }

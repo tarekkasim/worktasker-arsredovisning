@@ -75,4 +75,8 @@ main {
     padding: $spacing-md 0;
   }
 }
+@media (max-width: 1239px) {
+  main { height: 100dvh; max-height: 100dvh; padding: .45rem; gap: .5rem; }
+  .content:not(.fully-scrollable) { gap: .5rem; min-height: 0; }
+}
 </style>

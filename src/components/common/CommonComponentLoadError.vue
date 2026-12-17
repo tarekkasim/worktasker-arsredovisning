@@ -9,7 +9,7 @@
   <div>
     <p>
       Vyn kunde inte laddas in. Detta beror troligtvis antingen på en instabil
-      nätverksanslutning eller att Gredor har uppdaterats.
+      nätverksanslutning eller att WorkTasker har uppdaterats.
     </p>
     <p>Prova att ladda om sidan och försöka igen.</p>
   </div>

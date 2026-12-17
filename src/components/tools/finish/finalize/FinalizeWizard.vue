@@ -8,19 +8,12 @@
  * validering och nedladdning av nödvändiga filer.
  */
 
-import { defineAsyncComponent, ref } from "vue";
+import { ref } from "vue";
 import type { Arsredovisning } from "@/model/arsredovisning/Arsredovisning.ts";
 import type { ComponentExposed } from "vue-component-type-helpers";
 import CommonModal from "@/components/common/CommonModal.vue";
 import type { TodoList } from "@/model/todolist/TodoList.ts";
-import CommonWizardButtons from "@/components/common/CommonWizardButtons.vue";
-import CommonComponentLoadError from "@/components/common/CommonComponentLoadError.vue";
-
-const FinalizeWizardSteps = defineAsyncComponent({
-  loader: () =>
-    import("@/components/tools/finish/finalize/FinalizeWizardSteps.vue"),
-  errorComponent: CommonComponentLoadError,
-});
+import FinalizeWizardSteps from "@/components/tools/finish/finalize/FinalizeWizardSteps.vue";
 
 defineProps<{
   /** Årsredovisningen som ska skickas in till Bolagsverket. */
@@ -52,21 +45,11 @@ defineExpose({
     title="Färdigställ inför årsstämma"
     unmount-content-on-hide
   >
-    <Suspense>
-      <FinalizeWizardSteps
-        v-model:todo-list="todoList"
-        :arsredovisning="arsredovisning"
-        :modal="modal"
-      />
-
-      <template #fallback>
-        <div>
-          Laddar…
-
-          <CommonWizardButtons next-button-disabled previous-button-hidden />
-        </div>
-      </template>
-    </Suspense>
+    <FinalizeWizardSteps
+      v-model:todo-list="todoList"
+      :arsredovisning="arsredovisning"
+      :modal="modal"
+    />
   </CommonModal>
 </template>
 

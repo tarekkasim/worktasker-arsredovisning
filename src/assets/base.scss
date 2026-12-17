@@ -2,7 +2,7 @@
 
 * {
   box-sizing: border-box;
-  scrollbar-color: rgba($dark, 0.75) rgba($primary-color, 0.3);
+  scrollbar-color: #89acd6 #edf4ff;
 }
 
 html, body {
@@ -16,7 +16,7 @@ html {
 
 body {
   @media screen {
-    min-width: 1280px;
+    min-width: 0;
     min-height: 100vh;
     background-color: $background-medium;
   }

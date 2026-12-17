@@ -50,7 +50,7 @@ const {
       <h5>Bolagsverkets kontroller</h5>
 
       <p>
-        Gredor har möjlighet att redan nu köra Bolagsverkets automatiska
+        WorkTasker har möjlighet att redan nu köra Bolagsverkets automatiska
         kontroller på årsredovisningen. Kontrollerna är av begränsad omfattning,
         men de kan vara till hjälp för att upptäcka såväl vanliga som ovanliga
         fel. För att använda funktionen behöver du som initierar detta kunna
