@@ -1,0 +1,49 @@
+name: Publish verified WorkTasker deployment builds
+on:
+  workflow_run:
+    workflows: ['Stripe report orders – verification']
+    types: [completed]
+    branches: [master]
+permissions:
+  contents: write
+  actions: read
+concurrency:
+  group: worktasker-verified-release
+  cancel-in-progress: false
+jobs:
+  publish:
+    if: github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push' && github.event.workflow_run.head_branch == 'master' && github.event.workflow_run.head_repository.full_name == github.repository
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: worktasker-verified-web-builds
+          path: builds
+          github-token: ${{ github.token }}
+          run-id: ${{ github.event.workflow_run.id }}
+      - name: Verify and publish immutable build
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BUILD_SHA: ${{ github.event.workflow_run.head_sha }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          [[ "$BUILD_SHA" =~ ^[0-9a-f]{40}$ ]]
+          cd builds
+          for env in test production; do
+            sha256sum -c "worktasker-$env.sha256"
+            test "$(unzip -p "worktasker-$env.zip" worktasker-build.txt)" = "$BUILD_SHA"
+          done
+          tag="worktasker-build-$BUILD_SHA"
+          if gh release view "$tag" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo 'Release already exists; refusing to replace assets.' >&2; exit 1
+          fi
+          gh release create "$tag" worktasker-test.zip worktasker-test.sha256 worktasker-production.zip worktasker-production.sha256 --target "$BUILD_SHA" --repo "$GITHUB_REPOSITORY" --prerelease --title "Verified WorkTasker build $BUILD_SHA" --notes 'CI verified. Test channel only is automatically promoted; production requires separately approved control pointer.'
+          latest=$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/master" --jq .object.sha)
+          if [ "$latest" != "$BUILD_SHA" ]; then echo 'Newer master exists; not promoting this build.'; exit 0; fi
+          checksum=$(sha256sum worktasker-test.zip | cut -d ' ' -f1)
+          pointer=$(printf '%s %s\n' "$BUILD_SHA" "$checksum" | base64 -w0)
+          path="repos/$GITHUB_REPOSITORY/contents/deploy-targets/test.txt"
+          previous=$(gh api "$path?ref=deploy-control" --jq .sha)
+          gh api --method PUT "$path" -f branch=deploy-control -f sha="$previous" -f message="Promote CI verified build $BUILD_SHA to test only" -f content="$pointer" >/dev/null
+          echo "Test channel promoted; production channel untouched."
