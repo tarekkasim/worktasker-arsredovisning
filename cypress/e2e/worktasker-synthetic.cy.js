@@ -124,6 +124,10 @@ describe("WorkTasker annual report in a subdirectory", () => {
     cy.contains("Steg 5/5").should("be.visible");
     cy.contains("Signera digitalt med BankID").should("be.visible");
     cy.contains("Kostnadsfri signering via TellusTalk").should("not.exist");
+    cy.contains("summary", "Så här gör du").should("be.visible");
+    cy.get('a[href="https://elektronisksignering.se/signera-flera/"]').should("not.exist");
+    cy.contains("a", "Signera själv").should("be.visible");
+    cy.contains("a", "Öppna Min eBox").should("be.visible");
     cy.window().should(win => {
       expect(win.sessionStorage.getItem("WorkTaskerFreeSigningV1:/betalning-preview/")).to.match(/^[a-f0-9]{64}$/);
     });
