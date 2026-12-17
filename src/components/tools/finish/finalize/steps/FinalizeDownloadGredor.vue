@@ -89,6 +89,9 @@ async function save(pdf: boolean) {
 async function exportGredorfardig(pdf: boolean) {
   exportStopped.value = "";
   if (!(await ensureWorkTaskerExport(props.arsredovisning))) {
+    verified.value = false;
+    receipt.value = "";
+    hasDownloadedGredorfardig.value = false;
     exportStopped.value = pdf ? "PDF-exporten startade inte." : "Kopian sparades inte.";
     return;
   }

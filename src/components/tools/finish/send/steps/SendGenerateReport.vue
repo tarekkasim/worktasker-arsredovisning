@@ -21,6 +21,7 @@ import { useIXBRLGenerator } from "@/components/tools/finish/common/composables/
 import CommonModalSubtitle from "@/components/common/CommonModalSubtitle.vue";
 import { requestSaveFile } from "@/util/fileUtils.ts";
 import { getConfigValue } from "@/util/configUtils.ts";
+import { ensureWorkTaskerExport, isPaidExportEnabled } from "@/util/worktaskerPayment.ts";
 
 const props = defineProps<
   CommonStepProps & {
@@ -64,8 +65,8 @@ onBeforeUnmount(() => {
 });
 
 // För test
-function exportArsredovisning() {
-  if (ixbrl.value) {
+async function exportArsredovisning() {
+  if (ixbrl.value && (!isPaidExportEnabled() || await ensureWorkTaskerExport(props.arsredovisning))) {
     requestSaveFile(ixbrl.value, "arsredovisning.xhtml", "text/html");
   }
 }
