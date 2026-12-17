@@ -176,8 +176,14 @@ describe("WorkTasker annual report in a subdirectory", () => {
       const html = spy.lastCall.args[0].replace(/<script type="text\/javascript">[\s\S]*?<\/script>\s*$/i, "");
       cy.writeFile("cypress/downloads/worktasker-synthetic-report.html", html);
     });
-    cy.contains("button", "Klar").click();
+    // A cached signing stage must not survive revocation of the server entitlement.
+    cy.get('[aria-label="Close"]').filter(":visible").click();
     cy.then(() => { status = "revoked"; });
+    cy.contains("button", "Färdigställ inför årsstämma").click();
+    cy.contains("Betalningen är inte verifierad. Kontrollera status under Betalning och kvitto.").should("be.visible");
+    cy.contains("Steg 1/5").should("be.visible");
+    cy.contains("Steg 5/5").should("not.exist");
+    cy.get('[aria-label="Close"]').filter(":visible").click();
     cy.contains("button", "Betalning och kvitto").click();
     cy.wait("@syntheticPayment");
     cy.contains("Betalningen har återkallats.").should("be.visible");
