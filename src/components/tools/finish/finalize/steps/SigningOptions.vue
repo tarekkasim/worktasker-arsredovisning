@@ -88,11 +88,11 @@ function clearDraft() {
     <div class="signing-heading">
       <span class="signing-icon"><i class="bi bi-shield-check" aria-hidden="true"></i></span>
       <div>
-        <h5 class="fw-bold mb-1">Signera med BankID</h5>
-        <p class="small mb-0">Kostnadsfri signering via TellusTalk</p>
+        <h5 class="fw-bold mb-1">Signera digitalt med BankID</h5>
+        <p class="small mb-0">Signera årsredovisningen kostnadsfritt, tryggt och enkelt.</p>
       </div>
     </div>
-    <p class="mt-3 mb-2">Ladda upp den färdiga, granskade årsredovisningen hos signeringstjänsten.</p>
+    <p class="mt-3 mb-2">Ladda upp den färdiga, granskade årsredovisningen hos den externa signeringstjänsten TellusTalk.</p>
     <div v-if="expectedNames.length" class="expected mb-3">
       <strong>Förväntade undertecknare ({{ expectedNames.length }})</strong>
       <ul class="mb-0 mt-1">
