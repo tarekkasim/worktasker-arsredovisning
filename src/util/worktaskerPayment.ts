@@ -13,7 +13,8 @@ type PaymentStatus = {
   receipt_url?: string | null;
 };
 
-const API = "/betalning/";
+// Test orders and live Stripe orders have independent server configuration and webhooks.
+function paymentApi(): string { return workTaskerPaymentMode() === "test" ? "/betalning/" : "/betalning-live/"; }
 const ORDER_AMOUNT = 124875;
 const LEGACY_ORDER_AMOUNT = 24875;
 export const WORKTASKER_ORDER_PRICE_INCL_VAT = new Intl.NumberFormat("sv-SE", {
@@ -138,7 +139,7 @@ async function api(body: object): Promise<unknown> {
     sessionStorage.setItem("WorkTaskerOrderTestAccess", testAccess);
     request = { ...request, test_access: testAccess };
   }
-  const response = await fetch(API, {
+  const response = await fetch(paymentApi(), {
     method: "POST",
     credentials: "same-origin",
     headers: { "Content-Type": "application/json" },
