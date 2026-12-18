@@ -1,15 +1,13 @@
 <script setup lang="ts">
 import { ref, watch, onBeforeUnmount } from "vue";
-const props = defineProps<{ orgnr: string; valid: boolean }>();
-type Filing = { id: string; periodEnd: string; registered: string; format: string };
+import { type CompanyLookup, type Filing, validFiling } from "@/util/companyLookup.ts";
+const props = defineProps<{ orgnr: string; valid: boolean; company?: CompanyLookup | null }>();
 const filings = ref<Filing[]>([]);
 const busy = ref(false);
 const message = ref("");
 const requested = ref(false);
 let revision = 0;
 let abort: AbortController | null = null;
-const datePattern = /^\d{4}-\d{2}-\d{2}$/;
-const idPattern = /^[A-Za-z0-9][A-Za-z0-9._~-]{0,255}$/;
 const org = () => props.orgnr.replace(/-/g,"");
 function reset() {
   revision++;
@@ -20,16 +18,15 @@ function reset() {
   requested.value=false;
   message.value="";
 }
-watch(() => [props.orgnr,props.valid], reset);
+watch(() => [props.orgnr,props.valid,props.company] as const, () => {
+  reset();
+  if (props.valid && props.company?.orgnr === org() && Array.isArray(props.company.documents)) {
+    filings.value = props.company.documents;
+    requested.value = true;
+    message.value = filings.value.length ? "Välj en registrerad årsredovisning." : "Inga digitala årsredovisningar hittades.";
+  }
+}, {immediate:true});
 onBeforeUnmount(reset);
-function validFiling(x: unknown): x is Filing {
-  if (!x || typeof x !== "object") return false;
-  const f=x as Partial<Filing>;
-  return typeof f.id==="string" && idPattern.test(f.id)
-    && typeof f.periodEnd==="string" && datePattern.test(f.periodEnd)
-    && typeof f.registered==="string" && datePattern.test(f.registered)
-    && typeof f.format==="string" && f.format.length<=80;
-}
 async function run(action: "list"|"download", filing?: Filing) {
   if (!props.valid || busy.value) return;
   if (action==="download" && (!filing || !filings.value.some(f=>f.id===filing.id))) return;
@@ -85,7 +82,7 @@ async function run(action: "list"|"download", filing?: Filing) {
     <h3 class="h6 mb-2">Tidigare årsredovisningar</h3>
     <p class="small mb-2">Hämta tidigare digitalt inlämnade årsredovisningar från Bolagsverket. Dina nuvarande uppgifter ändras inte.</p>
     <button class="btn btn-outline-primary" type="button" :disabled="!valid || busy" data-testid="bv-history-list" @click="run('list')">
-      {{ busy ? "Hämtar…" : "Hämta tidigare årsredovisningar" }}
+      {{ busy ? "Hämtar…" : requested ? "Uppdatera listan" : "Hämta tidigare årsredovisningar" }}
     </button>
     <p v-if="message" class="small mt-2 mb-0" role="status">{{ message }}</p>
     <ul v-if="requested && filings.length" class="list-group list-group-flush mt-2" aria-label="Registrerade årsredovisningar">

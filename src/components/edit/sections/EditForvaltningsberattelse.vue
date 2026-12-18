@@ -4,7 +4,7 @@
  * Visar olika delar av förvaltningsberättelsen som flerårsöversikt, förändringar i eget kapital och resultatdisposition.
  */
 
-import { type Arsredovisning } from "@/model/arsredovisning/Arsredovisning.ts";
+import { type Arsredovisning, reportIdentityProblem } from "@/model/arsredovisning/Arsredovisning.ts";
 import EditBelopprad from "@/components/edit/blocks/EditBelopprad.vue";
 import { createBelopprad } from "@/model/arsredovisning/Belopprad.ts";
 import { getTaxonomyManager } from "@/util/TaxonomyManager.ts";
@@ -14,13 +14,16 @@ import BaseEditBeloppradTitle from "@/components/edit/blocks/belopprad/BaseEditB
 import { usePrepopulateSection } from "@/components/edit/composables/usePrepopulateSection.ts";
 import { TaxonomyRootName } from "@/model/taxonomy/TaxonomyItem.ts";
 import CommonModal from "@/components/common/CommonModal.vue";
-import { useTemplateRef } from "vue";
+import { computed, useTemplateRef } from "vue";
 import type { ComponentExposed } from "vue-component-type-helpers";
 import CommonWizardButtons from "@/components/common/CommonWizardButtons.vue";
 import CommonAccordion from "@/components/common/CommonAccordion.vue";
 import CommonAccordionItem from "@/components/common/CommonAccordionItem.vue";
 import { dispositionTotals } from "@/util/reportChecks.ts";
 import { isBeloppradMonetary } from "@/model/arsredovisning/beloppradtyper/BeloppradMonetary.ts";
+
+import { verifiedCompany } from "@/util/companyLookup.ts";
+import { isBeloppradString } from "@/model/arsredovisning/beloppradtyper/BeloppradString.ts";
 
 // TaxonomyManager och rader
 const taxonomyManager = await getTaxonomyManager(
@@ -50,6 +53,20 @@ const { prepopulateSection, groupPrepopulatedSection } = usePrepopulateSection({
 const belopprader = prepopulateSection();
 const groups = availableTaxonomyItems.children[0].children;
 const groupedBelopprader = groupPrepopulatedSection(belopprader, groups);
+
+const activitySuggestion = computed(() => {
+  if (reportIdentityProblem(arsredovisning.value)) return null;
+  const company = verifiedCompany(arsredovisning.value.companyLookup,
+    arsredovisning.value.foretagsinformation.organisationsnummer.replace(/-/g,""));
+  return company?.source === "bolagsverket" ? company.activity : null;
+});
+const activityRow = computed(() => belopprader.value.find(row =>
+  row.taxonomyItemName === "se-gen-base:AllmantVerksamheten" && isBeloppradString(row)));
+function useActivitySuggestion() {
+  const row=activityRow.value;
+  if (row && isBeloppradString(row) && !row.text?.trim() && activitySuggestion.value)
+    row.text=activitySuggestion.value;
+}
 
 function calculateDispositionTotals() {
   const totals = dispositionTotals(arsredovisning.value);
@@ -94,6 +111,13 @@ function calculateDispositionTotals() {
         </button>
       </template>
       <template v-else>
+        <div v-if="group.xmlName === 'se-gen-base:VerksamhetenAbstract' && activitySuggestion" class="border rounded p-3 mb-3" data-testid="bv-activity-suggestion">
+          <strong>Förslag från Bolagsverket</strong>
+          <p class="mt-2 mb-2" style="white-space: pre-wrap">{{ activitySuggestion }}</p>
+          <p class="small">Detta är registrerad verksamhet. Kontrollera vad företaget faktiskt gjorde under räkenskapsåret och komplettera med bolagets säte.</p>
+          <button v-if="activityRow && !('text' in activityRow && activityRow.text?.trim())" type="button" class="btn btn-outline-primary" @click="useActivitySuggestion">Använd verksamhetsbeskrivningen</button>
+          <p v-else class="small mb-0">Befintlig text ändras inte automatiskt.</p>
+        </div>
         <div v-if="group.xmlName === 'se-gen-base:Resultatdisposition'" class="mb-3">
           <button type="button" class="btn btn-outline-primary" @click="calculateDispositionTotals">
             Beräkna summor

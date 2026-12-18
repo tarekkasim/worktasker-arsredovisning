@@ -21,6 +21,7 @@ import type { ComponentExposed } from "vue-component-type-helpers";
 import { useModalStore } from "@/components/common/composables/useModalStore.ts";
 import { addTodoListItem } from "@/model/todolist/TodoList.ts";
 import CommonWizardSteps from "@/components/common/CommonWizardSteps.vue";
+import { fetchCompany } from "@/util/companyLookup.ts";
 import CommonOrgnrInput, {
   type OrgnrValidationStatus,
 } from "@/components/common/CommonOrgnrInput.vue";
@@ -57,7 +58,10 @@ const lookupMessage = ref("");
 const lookupName = ref("");
 const lookupNumber = ref("");
 const normalizedOrg = () => arsredovisning.value.foretagsinformation.organisationsnummer.replace(/-/g,"");
+let lookupRevision = 0;
 watch(normalizedOrg, (number) => {
+  lookupRevision++;
+  if (arsredovisning.value.companyLookup?.orgnr !== number) delete arsredovisning.value.companyLookup;
   if (lookupNumber.value && lookupNumber.value !== number) {
     if (arsredovisning.value.foretagsinformation.foretagsnamn === lookupName.value)
       arsredovisning.value.foretagsinformation.foretagsnamn = "";
@@ -71,29 +75,17 @@ async function lookupCompany() {
   const number = normalizedOrg();
   lookupBusy.value = true;
   lookupMessage.value = "";
+  const revision = ++lookupRevision;
   try {
-    const response = await fetch(new URL("scb-lookup/", window.location.href), {
-      method: "POST", headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ orgnr: number }), cache: "no-store",
-      credentials: "same-origin", signal: AbortSignal.timeout(10000),
-    });
-    if (number !== normalizedOrg()) return;
-    if (response.status === 404) {
-      lookupMessage.value = "Företaget hittades inte hos SCB. Ange företagsnamnet manuellt.";
-      return;
-    }
-    if (!response.ok) throw new Error("lookup");
-    const result = await response.json() as { namn?: unknown };
-    if (typeof result.namn !== "string" || !result.namn.trim() || result.namn.length>512)
-      throw new Error("lookup");
-    if (number !== normalizedOrg()) return;
-    lookupName.value = result.namn;
+    const result = await fetchCompany(number);
+    if (revision !== lookupRevision || number !== normalizedOrg()) return;
+    lookupMessage.value = result.message;
+    if (!result.company) return;
+    arsredovisning.value.companyLookup = result.company;
+    lookupName.value = result.company.name;
     lookupNumber.value = number;
-    lookupMessage.value = "Företagsnamn hämtat från SCB. Kontrollera att det stämmer.";
     if (!arsredovisning.value.foretagsinformation.foretagsnamn)
-      arsredovisning.value.foretagsinformation.foretagsnamn = result.namn;
-  } catch {
-    lookupMessage.value = "SCB-uppslagning är tillfälligt otillgänglig. Du kan fortsätta manuellt.";
+      arsredovisning.value.foretagsinformation.foretagsnamn = lookupName.value;
   } finally { lookupBusy.value = false; }
 }
 
@@ -294,10 +286,11 @@ watch(sieFile, () => {
           "
         />
         <button type="button" class="btn btn-outline-primary mt-3" :disabled="busy || lookupBusy || orgnrValidationStatus !== 'ok'" @click="lookupCompany">
-          {{ lookupBusy ? "Hämtar företagsnamn…" : "Hämta företagsnamn från SCB" }}
+          {{ lookupBusy ? "Hämtar företagsuppgifter…" : "Hämta företagsuppgifter" }}
         </button>
         <p v-if="lookupMessage" role="status" class="small mt-2 mb-1">{{ lookupMessage }}</p>
         <p v-if="lookupName" class="fw-semibold mt-2 mb-1">{{ lookupName }}</p>
+        <p v-if="arsredovisning.companyLookup?.documents != null" class="small">{{ arsredovisning.companyLookup.documents.length }} digitala årsredovisningar hittades. De visas under Grunduppgifter.</p>
         <p class="manual-hint">Efter <strong>Skapa</strong> kan du kontrollera företagsnamn och räkenskapsår under <strong>Grunduppgifter</strong>.</p>
       </template>
     </div>

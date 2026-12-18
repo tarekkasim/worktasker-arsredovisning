@@ -12,7 +12,8 @@ import CommonFileInput from "@/components/common/CommonFileInput.vue";
 import CommonDeleteButton from "@/components/common/CommonDeleteButton.vue";
 import CommonAccordion from "@/components/common/CommonAccordion.vue";
 import CommonAccordionItem from "@/components/common/CommonAccordionItem.vue";
-import { ref, watch } from "vue";
+import { computed, ref, watch } from "vue";
+import { fetchCompany, verifiedCompany } from "@/util/companyLookup.ts";
 import CommonOrgnrInput, {
   type OrgnrValidationStatus,
 } from "@/components/common/CommonOrgnrInput.vue";
@@ -28,6 +29,7 @@ const orgnrValidationStatus = ref<OrgnrValidationStatus>("awaiting_input");
 const lookupBusy = ref(false);
 const lookupMessage = ref("");
 const lookupName = ref("");
+const company = computed(() => verifiedCompany(arsredovisning.value.companyLookup, normalizedOrg()));
 const normalizedOrg = () =>
   arsredovisning.value.foretagsinformation.organisationsnummer.replace(/-/g, "");
 let lookupRevision = 0;
@@ -36,6 +38,7 @@ watch(normalizedOrg, () => {
   lookupRevision++;
   lookupMessage.value = "";
   lookupName.value = "";
+  if (arsredovisning.value.companyLookup?.orgnr !== normalizedOrg()) delete arsredovisning.value.companyLookup;
 });
 
 async function lookupCompany() {
@@ -46,34 +49,16 @@ async function lookupCompany() {
   lookupMessage.value = "";
   lookupName.value = "";
   try {
-    const response = await fetch(new URL("scb-lookup/", window.location.href), {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ orgnr: number }),
-      cache: "no-store",
-      credentials: "same-origin",
-      signal: AbortSignal.timeout(10000),
-    });
+    const result = await fetchCompany(number);
     if (revision !== lookupRevision || number !== normalizedOrg()) return;
-    if (response.status === 404) {
-      lookupMessage.value = "Företaget hittades inte hos SCB. Ange företagsnamnet manuellt.";
-      return;
-    }
-    if (!response.ok) throw new Error("lookup");
-    const result = await response.json() as { namn?: unknown };
-    if (typeof result.namn !== "string" || !result.namn.trim() || result.namn.length > 512)
-      throw new Error("lookup");
-    if (revision !== lookupRevision || number !== normalizedOrg()) return;
-    lookupName.value = result.namn.trim();
+    lookupMessage.value = result.message;
+    if (!result.company) return;
+    if (result.company.source === 'bolagsverket' || company.value?.source !== 'bolagsverket')
+      arsredovisning.value.companyLookup = result.company;
+    lookupName.value = result.company.name;
     if (!arsredovisning.value.foretagsinformation.foretagsnamn)
       arsredovisning.value.foretagsinformation.foretagsnamn = lookupName.value;
-    lookupMessage.value = "Företagsnamn hämtat från SCB. Kontrollera att det stämmer.";
-  } catch {
-    if (revision === lookupRevision)
-      lookupMessage.value = "SCB-uppslagning är tillfälligt otillgänglig. Du kan fortsätta manuellt.";
-  } finally {
-    lookupBusy.value = false;
-  }
+  } finally { lookupBusy.value = false; }
 }
 
 function applyCompanyName() {
@@ -125,7 +110,7 @@ function onLogoFilePicked(file: File) {
           :disabled="lookupBusy || orgnrValidationStatus !== 'ok'"
           @click="lookupCompany"
         >
-          {{ lookupBusy ? "Hämtar företagsnamn…" : "Hämta företagsnamn från SCB" }}
+          {{ lookupBusy ? "Hämtar företagsuppgifter…" : "Hämta företagsuppgifter" }}
         </button>
         <p v-if="lookupMessage" role="status" class="small mt-2 mb-1">{{ lookupMessage }}</p>
         <p v-if="lookupName" class="fw-semibold mt-2 mb-1">{{ lookupName }}</p>
@@ -135,11 +120,18 @@ function onLogoFilePicked(file: File) {
           class="btn btn-outline-primary mt-2"
           @click="applyCompanyName"
         >
-          Använd företagsnamnet från SCB
+          Använd företagsnamnet från {{ lookupMessage.includes("från Bolagsverket") ? "Bolagsverket" : "SCB" }}
         </button>
+        <div v-if="company?.source === 'bolagsverket'" class="small mt-3" data-testid="bv-company-details">
+          <p v-if="company.form" class="mb-1">Bolagsform: {{ company.form }}</p>
+          <p v-if="company.registered" class="mb-1">Registrerad: {{ company.registered }}</p>
+          <p v-if="company.active" class="mb-1">Verksam enligt registret: {{ company.active === "JA" ? "Ja" : "Nej" }}</p>
+          <p v-for="(industry, i) in company.sni" :key="i" class="mb-1">SNI {{ industry.code }} – {{ industry.label }}</p>
+          <p v-if="company.activity" class="mb-1">Registrerad verksamhet: {{ company.activity }}</p>
+        </div>
       </div>
 
-      <BolagsverketHistory :orgnr="arsredovisning.foretagsinformation.organisationsnummer" :valid="orgnrValidationStatus === 'ok'" />
+      <BolagsverketHistory :orgnr="arsredovisning.foretagsinformation.organisationsnummer" :valid="orgnrValidationStatus === 'ok'" :company="company" />
       <hr />
 
       <div class="input-section" data-testid="edit-grunduppgifter-logotyp">
