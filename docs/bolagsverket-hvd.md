@@ -26,3 +26,11 @@ Grunduppgifter → Företagsinformation → Tidigare årsredovisningar. `scb-loo
 ## Next milestone
 
 Validate sample documents and their taxonomy, context/entity identifiers, accounting period, currency, scale, unit and sign. Reject ambiguous, malformed, group-only or unsupported reports. Present the historical values as suggestions with year/source and conflict indicators; apply selected fields only after explicit user approval, never overwrite current-year values. PDF-only and unsupported iXBRL must remain download-only. Compare reported prior-year balances with the SIE import without silently correcting bookkeeping.
+
+## Reviewed historical comparison preview
+
+The second milestone adds **Förvaltningsberättelse → Flerårsöversikt → Jämförelsetal från Bolagsverket**. Read-only inspection of actual registered K2 filings verified the 2017-09-30 taxonomies, organisation scheme, duration/instant contexts and SEK/pure units. The repository's 2021-10-31 taxonomy definitions also specify these three concepts. The allowlist is intentionally limited to the supported 2017 and 2021 K2 namespaces. Newer taxonomy variants, K3, multiple XHTML documents, PDF, ambiguous facts and unsupported transformations remain manual until verified.
+
+The compare action rechecks the filing ID and its registered period. It parses bounded XHTML without rendering or external network access; validates entity, period, currency, unit, dimensions, allowed taxonomy and duplicate consistency; and normalizes decimal scale and sign without float rounding. Only three named metrics are returned. The UI provides source/registration date and a conflict warning against existing values, requires explicit individual selection, and fills empty previous-year cells only. It never creates a year, changes current-period values or silently replaces SIE-derived values. No source archive is persisted beyond the private temporary ZIP during parsing.
+
+Deploy the additional comparison-lib.php alongside the reviewed server history.php; do not activate the new build before positive real-data and negative security tests, synthetic browser tests and test-environment verification. Older real documents can provide only the years actually present; no missing-year estimation, no inference from approximate periods. 

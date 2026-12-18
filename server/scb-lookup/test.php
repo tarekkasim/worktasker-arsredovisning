@@ -67,3 +67,52 @@ check(wt_bv_parse_documents(['dokument'=>[$first,$first]])===null);
 check(wt_bv_parse_documents(['dokument'=>[array_replace($first,['dokumentId'=>'../'])]])===null);
 check(wt_bv_parse_documents(['unknown'=>[]])===null);
 echo "Bolagsverket annual report list validation passed\n";
+
+require_once __DIR__.'/comparison-lib.php';
+$fixture=<<<'XML'
+<html xmlns="http://www.w3.org/1999/xhtml" xmlns:ix="http://www.xbrl.org/2013/inlineXBRL"
+ xmlns:xbrli="http://www.xbrl.org/2003/instance" xmlns:link="http://www.xbrl.org/2003/linkbase"
+ xmlns:xlink="http://www.w3.org/1999/xlink" xmlns:iso4217="http://www.xbrl.org/2003/iso4217"
+ xmlns:ixt="http://www.xbrl.org/inlineXBRL/transformation/2011-07-31"
+ xmlns:base="http://www.taxonomier.se/se/fr/gen-base/2017-09-30">
+ <ix:header><ix:references><link:schemaRef xlink:href="http://xbrl.taxonomier.se/se/fr/gaap/k2/risbs/2017-09-30/se-k2-risbs-2017-09-30.xsd"/></ix:references>
+ <ix:resources>
+ <xbrli:context id="p"><xbrli:entity><xbrli:identifier scheme="http://www.bolagsverket.se">5560000001</xbrli:identifier></xbrli:entity><xbrli:period><xbrli:startDate>2024-01-01</xbrli:startDate><xbrli:endDate>2024-12-31</xbrli:endDate></xbrli:period></xbrli:context>
+ <xbrli:context id="b"><xbrli:entity><xbrli:identifier scheme="http://www.bolagsverket.se">5560000001</xbrli:identifier></xbrli:entity><xbrli:period><xbrli:instant>2024-12-31</xbrli:instant></xbrli:period></xbrli:context>
+ <xbrli:context id="group"><xbrli:entity><xbrli:identifier scheme="http://www.bolagsverket.se">5560000001</xbrli:identifier><xbrli:segment><other xmlns="urn:example"/></xbrli:segment></xbrli:entity><xbrli:period><xbrli:startDate>2024-01-01</xbrli:startDate><xbrli:endDate>2024-12-31</xbrli:endDate></xbrli:period></xbrli:context>
+ <xbrli:unit id="kr"><xbrli:measure>iso4217:SEK</xbrli:measure></xbrli:unit>
+ <xbrli:unit id="pct"><xbrli:measure>xbrli:pure</xbrli:measure></xbrli:unit>
+ </ix:resources></ix:header>
+ <ix:nonFraction name="base:Nettoomsattning" contextRef="p" unitRef="kr" scale="3" format="ixt:numspacecomma">1 234,5</ix:nonFraction>
+ <ix:nonFraction name="base:Nettoomsattning" contextRef="p" unitRef="kr">1234500</ix:nonFraction>
+ <ix:nonFraction name="base:Nettoomsattning" contextRef="group" unitRef="kr">987654</ix:nonFraction>
+ <ix:nonFraction name="base:ResultatEfterFinansiellaPoster" contextRef="p" unitRef="kr" sign="-">25000</ix:nonFraction>
+ <ix:nonFraction name="base:Soliditet" contextRef="b" unitRef="pct" scale="-2" format="ixt:numspacecomma">45,25</ix:nonFraction>
+</html>
+XML;
+$extract=static fn($xml,$org='5560000001',$start='2024-01-01',$end='2024-12-31',$currency='SEK')=>wt_bv_comparison_xml($xml,$org,$start,$end,$currency);
+$expected=['Nettoomsattning'=>'1234500','ResultatEfterFinansiellaPoster'=>'-25000','Soliditet'=>'45.25'];
+check($extract($fixture)===$expected);
+check($extract($fixture,'5560000019')===null);
+check($extract($fixture,'5560000001','2024-02-01')===null);
+check($extract($fixture,'5560000001','2024-01-01','2024-12-31','EUR')===['Soliditet'=>'45.25']);
+check($extract(str_replace('1234500','1234501',$fixture))===['ResultatEfterFinansiellaPoster'=>'-25000','Soliditet'=>'45.25']);
+check($extract(str_replace('ixt:numspacecomma','ixt:unknown',$fixture))===['ResultatEfterFinansiellaPoster'=>'-25000']);
+check($extract(str_replace('gaap/k2/risbs','gaap/k3/risbs',$fixture))===null);
+check($extract('<!DOCTYPE html SYSTEM "file:///etc/passwd">'.$fixture)===null);
+check($extract(str_replace('http://www.taxonomier.se/se/fr/gen-base/2017-09-30','urn:fake',$fixture))===[]);
+if (class_exists('ZipArchive')) {
+    $tmp=tempnam(sys_get_temp_dir(),'wt-bv-test-');
+    try {
+        $zip=new ZipArchive();
+        check($zip->open($tmp,ZipArchive::OVERWRITE)===true);
+        $zip->addFromString('report.xhtml',$fixture);
+        $zip->close();
+        check(wt_bv_comparison_zip(file_get_contents($tmp),sys_get_temp_dir(),'5560000001','2024-01-01','2024-12-31','SEK')===$expected);
+        check($zip->open($tmp)===true);
+        $zip->addFromString('other.xhtml',$fixture);
+        $zip->close();
+        check(wt_bv_comparison_zip(file_get_contents($tmp),sys_get_temp_dir(),'5560000001','2024-01-01','2024-12-31','SEK')===null);
+    } finally {unlink($tmp);}
+} else throw new RuntimeException('ZIP extension must be enabled for comparison tests');
+echo "Bolagsverket comparison security, scale and identity tests passed\n";
