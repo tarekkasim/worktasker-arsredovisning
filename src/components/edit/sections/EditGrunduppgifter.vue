@@ -56,7 +56,7 @@ async function lookupCompany() {
     if (result.company.source === 'bolagsverket' || company.value?.source !== 'bolagsverket')
       arsredovisning.value.companyLookup = result.company;
     lookupName.value = result.company.name;
-    if (!arsredovisning.value.foretagsinformation.foretagsnamn)
+    if (!arsredovisning.value.foretagsinformation.foretagsnamn && lookupName.value)
       arsredovisning.value.foretagsinformation.foretagsnamn = lookupName.value;
   } finally { lookupBusy.value = false; }
 }
@@ -120,7 +120,7 @@ function onLogoFilePicked(file: File) {
           class="btn btn-outline-primary mt-2"
           @click="applyCompanyName"
         >
-          Använd företagsnamnet från {{ lookupMessage.includes("från Bolagsverket") ? "Bolagsverket" : "SCB" }}
+          Använd företagsnamnet från {{ lookupMessage.startsWith("Företagsuppgifter hämtade från Bolagsverket") ? "Bolagsverket" : "SCB" }}
         </button>
         <div v-if="company?.source === 'bolagsverket'" class="small mt-3" data-testid="bv-company-details">
           <p v-if="company.form" class="mb-1">Bolagsform: {{ company.form }}</p>

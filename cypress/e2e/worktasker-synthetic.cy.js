@@ -751,3 +751,21 @@ describe("Unified Bolagsverket company lookup", () => {
     cy.contains("button","Använd verksamhetsbeskrivningen").should("not.exist");
   });
 });
+
+describe("Partial Bolagsverket coverage", () => {
+  it("preserves filings when the organisation lookup needs SCB fallback", () => {
+    cy.intercept("POST","/betalning-preview/scb-lookup/company.php",{body:{orgnr:"5560000001",source:"bolagsverket",name:null,documents:[{id:"synthetic",periodEnd:"2024-12-31",registered:"2025-04-04",format:"application/zip"}]}}).as("partialCompany");
+    cy.intercept("POST","/betalning-preview/scb-lookup/",{body:{namn:"SCB Reserv AB"}}).as("fallbackCompany");
+    cy.visit("/betalning-preview/");
+    cy.contains("button","Skapa årsredovisning",{timeout:30000}).click();
+    cy.contains("button","Fyll i själv").click();
+    cy.get('[data-testid="new-arsredovisning-modal-orgnr"] input, input[data-testid="new-arsredovisning-modal-orgnr"]').first().type("556000-0001");
+    cy.contains(".modal.show button","Hämta företagsuppgifter").click();
+    cy.wait("@partialCompany");
+    cy.wait("@fallbackCompany");
+    cy.contains("1 digitala årsredovisningar hittades").should("be.visible");
+    cy.contains(".modal.show button",/^Skapa$/).click();
+    cy.get("#foretagsnamn").should("have.value","SCB Reserv AB");
+    cy.get('[data-testid="bv-history"]').should("contain","2024-12-31");
+  });
+});

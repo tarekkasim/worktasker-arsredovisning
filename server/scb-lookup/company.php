@@ -34,11 +34,15 @@ try {
     [$status,$data]=wt_bv_post($endpoint['org'],[
         'Accept: application/json','Content-Type: application/json','Authorization: Bearer '.$token,
     ],json_encode(['identitetsbeteckning'=>$org],JSON_THROW_ON_ERROR));
-    if ($status===404||($status===200&&($data['organisationer']??null)===[])) wt_bv_reply(404,['error'=>'not_found']);
-    if ($status!==200||!is_array($data)) wt_bv_reply($status===429?429:503,['error'=>'unavailable']);
-    $company=wt_bv_company_parse($data,$org);
-    if ($company===null) wt_bv_reply(503,['error'=>'unavailable']);
+    if ($status===429) wt_bv_reply(429,['error'=>'rate']);
+    // Organisation and filing datasets can have different coverage, especially in test.
+    // Never use an unrelated name; return independently verified documents even if
+    // the organisation service can't provide this organisation's metadata.
+    $company=$status===200&&is_array($data)?wt_bv_company_parse($data,$org):null;
     [$status,$docs]=wt_bv_document_list($environment,$token,$org);
+    if ($company===null && $status!==200 && $status!==404)
+        wt_bv_reply($status===429?429:503,['error'=>'unavailable']);
+    $company??=['orgnr'=>$org,'source'=>'bolagsverket','name'=>null];
     // Null means the document service failed, not that there are no reports.
     $company['documents']=$status===200?$docs:($status===404?[]:null);
     wt_bv_reply(200,$company);
