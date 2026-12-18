@@ -31,13 +31,23 @@ const eligible = (p:Period) => date.test(p.startdatum)&&date.test(p.slutdatum)&&
 const ready = computed(()=>!reportIdentityProblem(props.report)&&/^55[69]\d{7}$/.test(org.value)&&["SEK","EUR"].includes(currency.value)&&periods.value.some(eligible));
 const busy=ref(false), message=ref(""), filings=ref<Filing[]>([]), preview=ref<Preview|null>(null);
 const selection=ref<Metric[]>([]);
+const batchBusy=ref(false), batchPreviews=ref<Preview[]>([]);
+const batchIssues=ref<string[]>([]);
+const batchProgress=ref("");
+const batchSuggestions=computed(()=>batchPreviews.value.flatMap(p=>metrics.flatMap(m=>{
+  const value=p.values[m.key];
+  if(value===undefined)return [];
+  return [{...m,value,period:p.period,index:p.index,existing:rowFor(m.key)?.beloppTidigareAr[p.index]}];
+})));
+const batchEmpty=computed(()=>batchSuggestions.value.filter(item=>item.existing==="").length);
+let batchGeneration=0;
 let revision=0, controller:AbortController|null=null;
 const identity = ()=>JSON.stringify([props.report.id,org.value,currency.value,props.report.verksamhetsarNuvarande.startdatum,reportIdentityProblem(props.report),periods.value]);
 const knownFilings = computed(()=>verifiedCompany(props.report.companyLookup,org.value)?.documents ?? null);
 const matches = computed(()=>filings.value.flatMap(f=>periods.value.map((p,index)=>({filing:f,period:p,index}))
   .filter(x=>eligible(x.period)&&x.period.slutdatum===f.periodEnd)));
 function reset(){
-  revision++;controller?.abort();controller=null;busy.value=false;message.value="";filings.value=[];preview.value=null;selection.value=[];
+  revision++;batchGeneration++;controller?.abort();controller=null;busy.value=false;message.value="";filings.value=[];preview.value=null;selection.value=[];batchBusy.value=false;batchPreviews.value=[];batchIssues.value=[];batchProgress.value="";
 }
 watch(identity,reset,{flush:"sync"});
 watch(()=>props.report,reset,{flush:"sync"});
@@ -99,7 +109,7 @@ const blankText=(row:Belopprad|undefined)=>!!row&&isBeloppradString(row)&&!row.t
 const canApplyPreviousActivity=computed(()=>ready.value&&!!previousActivity.value&&blankText(props.activityRow));
 const canApplyPreviousPolicy=computed(()=>ready.value&&!!previousPolicy.value&&blankText(noteRow.value));
 function applyText(key:TextKey){
-  if(!ready.value||!immediatelyPrevious.value||busy.value)return;
+  if(!ready.value||!immediatelyPrevious.value||busy.value||batchBusy.value)return;
   const row=key==="AllmantVerksamheten"?props.activityRow:noteRow.value;
   const text=preview.value?.texts[key];
   if(row&&isBeloppradString(row)&&!row.text?.trim()&&validText(text)){
@@ -114,7 +124,9 @@ function useKnownFilings(){
   message.value=matches.value.length?"Välj en registrerad rapport för ett tidigare räkenskapsår.":"Inga registrerade digitala årsredovisningar matchar dina tidigare räkenskapsår.";
   return true;
 }
-async function request(action:"list"|"compare",match?:{filing:Filing;period:Period;index:number}){
+async function request(action:"list"|"compare",match?:{filing:Filing;period:Period;index:number},inBatch=false){
+  if(batchBusy.value&&!inBatch)return;
+  if(!inBatch){batchPreviews.value=[];batchIssues.value=[];}
   if(!ready.value||busy.value)return;
   if(action==="list"&&useKnownFilings())return;
   if(action==="compare"&&(!match||!matches.value.some(x=>x.index===match.index&&x.filing.id===match.filing.id)))return;
@@ -175,9 +187,58 @@ async function request(action:"list"|"compare",match?:{filing:Filing;period:Peri
     if(nonce===revision){busy.value=false;controller=null;}
   }
 }
+async function fetchBatch(){
+  if(!ready.value||busy.value||batchBusy.value)return;
+  const snapshot=identity(), generation=++batchGeneration;
+  const active=()=>generation===batchGeneration&&snapshot===identity()&&batchBusy.value;
+  batchBusy.value=true;batchPreviews.value=[];batchIssues.value=[];
+  batchProgress.value="Hämtar dokumentlista…";
+  try{
+    await request("list",undefined,true);
+    if(!active())return;
+    if(!filings.value.length){batchIssues.value.push(message.value||"Inga dokument tillgängliga.");return;}
+    const groups=periods.value.map((period,index)=>({period,index,matches:matches.value.filter(m=>m.index===index)}));
+    for(const group of groups){
+      if(!active())return;
+      const label=group.period.slutdatum;
+      if(group.matches.length!==1){
+        batchIssues.value.push(label+": "+(group.matches.length?"Flera rapporter – välj dokument manuellt.":"Ingen matchande rapport."));
+        continue;
+      }
+      batchProgress.value="Granskar "+label+"…";
+      await request("compare",group.matches[0],true);
+      if(!active())return;
+      const result=preview.value as Preview|null;
+      if(result&&result.index===group.index&&Object.keys(result.values).length)batchPreviews.value.push(result);
+      else batchIssues.value.push(label+": Inga verifierade nyckeltal. "+message.value);
+      if(message.value.startsWith("Många förfrågningar")){
+        batchIssues.value.push("Återstående år hämtades inte på grund av tillfällig begränsning. Försök igen senare.");break;
+      }
+    }
+    preview.value=null;selection.value=[];
+    message.value=batchPreviews.value.length?"Granska de hämtade värdena för varje år innan du för in dem.":"Inga historiska nyckeltal kunde verifieras.";
+  }finally{
+    if(active()){batchBusy.value=false;batchProgress.value="";}
+  }
+}
+function applyBatch(){
+  if(!ready.value||busy.value||batchBusy.value)return;
+  let applied=0;
+  for(const p of batchPreviews.value){
+    if(!eligible(p.period)||periods.value[p.index]?.startdatum!==p.period.startdatum||
+      periods.value[p.index]?.slutdatum!==p.period.slutdatum)continue;
+    for(const m of metrics){
+      const value=p.values[m.key],row=rowFor(m.key);
+      if(row&&validValue(m.key,value)&&row.beloppTidigareAr[p.index]===""){
+        row.beloppTidigareAr[p.index]=value;applied++;
+      }
+    }
+  }
+  message.value=applied?applied+" historiska värden fördes in i tomma fält. Kontrollera dem mot rapporterna.":"Inga tomma fält kunde fyllas i.";
+}
 function apply(){
   const p=preview.value;
-  if(!p||!ready.value||busy.value||!eligible(p.period)||periods.value[p.index]?.startdatum!==p.period.startdatum||
+  if(!p||!ready.value||busy.value||batchBusy.value||!eligible(p.period)||periods.value[p.index]?.startdatum!==p.period.startdatum||
     periods.value[p.index]?.slutdatum!==p.period.slutdatum)return;
   let applied=0;
   for(const metric of selection.value){
@@ -197,18 +258,41 @@ function apply(){
   <div class="border rounded p-3 my-3" data-testid="bv-comparison">
     <h3 class="h6">Återanvänd tidigare årsredovisning</h3>
     <p class="small">Granska nyckeltal, verksamhetstext och redovisningsprinciper från tidigare registrerade K2-årsredovisningar. Befintliga uppgifter ändras inte.</p>
-    <button class="btn btn-outline-primary" type="button" :disabled="!ready||busy" @click="request('list')">
+    <button class="btn btn-outline-primary" type="button" :disabled="!ready||busy||batchBusy" @click="request('list')">
       {{ busy?"Hämtar…":"Hämta förslag från Bolagsverket" }}
     </button>
+    <button class="btn btn-primary ms-2" type="button" :disabled="!ready||busy||batchBusy" @click="fetchBatch">
+      Hämta alla tidigare år
+    </button>
+    <p v-if="batchProgress" class="small mt-2" role="status">{{ batchProgress }}</p>
     <p v-if="!ready" class="small text-muted mt-2">Kontrollera företagets identitet, valuta och tidigare räkenskapsår under Grunduppgifter först.</p>
     <p v-if="message" class="small mt-2" role="status">{{ message }}</p>
     <ul v-if="matches.length" class="list-group list-group-flush">
-      <li v-for="match in matches" :key="match.filing.id" class="list-group-item px-0 d-flex flex-wrap gap-2 justify-content-between align-items-center">
+      <li v-for="match in matches" :key="match.index+':'+match.filing.id" class="list-group-item px-0 d-flex flex-wrap gap-2 justify-content-between align-items-center">
         <span>{{ match.period.startdatum }} – {{ match.period.slutdatum }}<br><small>Registrerad {{ match.filing.registered }}</small></span>
-        <button type="button" class="btn btn-sm btn-outline-primary" :disabled="busy" @click="request('compare',match)">Granska nyckeltal</button>
+        <button type="button" class="btn btn-sm btn-outline-primary" :disabled="busy||batchBusy" @click="request('compare',match)">Granska nyckeltal</button>
       </li>
     </ul>
-    <div v-if="preview&&(suggestions.length||checks.length||previousActivity||previousPolicy)" class="mt-3" data-testid="bv-comparison-preview">
+    <div v-if="batchPreviews.length||batchIssues.length" class="mt-3" data-testid="bv-batch">
+      <h4 class="h6">Historiska nyckeltal per räkenskapsår</h4>
+      <p class="small">Högst tre tidigare år i flerårsöversikten. Bara verifierade värden i tomma fält kan föras in. Saknade värden lämnas tomma.</p>
+      <div v-for="p in batchPreviews" :key="p.index" class="border-top py-2">
+        <strong>{{ p.period.startdatum }} – {{ p.period.slutdatum }}</strong>
+        <div class="small">Källa: Bolagsverket, registrerad {{ p.filing.registered }}</div>
+        <div v-for="item in batchSuggestions.filter(i=>i.index===p.index)" :key="item.key" class="small">
+          {{ item.label }}: {{ format(item.value,item.key) }}.
+          <span v-if="item.existing===''" class="text-success">Tomt fält.</span>
+          <span v-else-if="item.existing===undefined">Fält saknas.</span>
+          <span v-else-if="Number(item.existing)!==Number(item.value)" class="text-warning-emphasis">Avviker från {{ format(item.existing,item.key) }} – befintligt värde bevaras.</span>
+          <span v-else>Stämmer överens.</span>
+        </div>
+      </div>
+      <ul v-if="batchIssues.length" class="small">
+        <li v-for="issue in batchIssues" :key="issue">{{ issue }}</li>
+      </ul>
+      <button v-if="batchPreviews.length" type="button" class="btn btn-primary mt-2" :disabled="busy||batchBusy||!batchEmpty" @click="applyBatch">Fyll i {{ batchEmpty }} tomma historiska fält</button>
+    </div>
+    <div v-if="!batchBusy&&preview&&(suggestions.length||checks.length||previousActivity||previousPolicy)" class="mt-3" data-testid="bv-comparison-preview">
       <p class="small">Källa: Bolagsverket, registrerad {{ preview.filing.registered }}. Räkenskapsår {{ preview.period.startdatum }} – {{ preview.period.slutdatum }}. Värden kan vara avrundade i källdokumentet.</p>
       <div v-for="item in suggestions" :key="item.key" class="border-top py-2">
         <div class="fw-semibold">{{ item.label }}</div>
