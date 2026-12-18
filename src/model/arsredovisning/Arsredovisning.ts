@@ -6,6 +6,8 @@ import type { TodoList } from "@/model/todolist/TodoList.ts";
 
 export interface Arsredovisning {
   id?: string; // Unikt ID som sätts när objektet skapas från en mall
+  originalOrganisationsnummer?: string; // Identiteten som utkastets innehåll tillhör
+  exampleDraft?: boolean; // Exempeldata får inte förväxlas med riktiga företagsuppgifter
   metadata: Metadata;
   foretagsinformation: Foretagsinformation;
   redovisningsinformation: Redovisningsinformation;
@@ -69,6 +71,7 @@ export function createArsredovisningFromTemplate(
 ): Arsredovisning {
   const result = JSON.parse(JSON.stringify(template)); // Deep copy
   result.id = crypto.randomUUID();
+  ensureReportIdentity(result);
   return result;
 }
 
@@ -85,6 +88,8 @@ export function upgradeArsredovisningObject(
     arsredovisning.id = crypto.randomUUID();
   }
 
+  ensureReportIdentity(arsredovisning);
+
   if (arsredovisning.gredorState == null) {
     arsredovisning.gredorState = { todoList: { items: [] } };
   }
@@ -95,4 +100,40 @@ export function upgradeArsredovisningObject(
       placering: "höger",
     };
   }
+}
+
+const exampleOrganisation = "5560021361";
+export const normalizedReportOrganisation = (number: string) => number.replace(/-/g, "").trim();
+
+export function isExampleReport(report: Arsredovisning): boolean {
+  // Mark older drafts even if their company name/number has already been replaced.
+  return report.exampleDraft === true ||
+    report.foretagsinformation.foretagsnamn === "Exempelbolaget AB" ||
+    report.forvaltningsberattelse.some(row =>
+      "text" in row && typeof row.text === "string" &&
+      (row.text.includes("Verksamheten har varit att grilla körv.") ||
+        row.text.includes("Mängden körv som grillas har ökat från 1st/månad till 2st/månad.")));
+}
+
+export function ensureReportIdentity(report: Arsredovisning): void {
+  if (isExampleReport(report)) {
+    report.exampleDraft = true;
+    report.originalOrganisationsnummer = exampleOrganisation;
+  } else if (!report.originalOrganisationsnummer) {
+    const org = normalizedReportOrganisation(report.foretagsinformation.organisationsnummer);
+    if (/^\d{10}$/.test(org)) report.originalOrganisationsnummer = org;
+  }
+}
+
+export function reportIdentityProblem(report: Arsredovisning, allowUnchangedExample = false): string | null {
+  const org = normalizedReportOrganisation(report.foretagsinformation.organisationsnummer);
+  const example = isExampleReport(report);
+  const original = example ? exampleOrganisation : report.originalOrganisationsnummer;
+  if (original && org !== original) {
+    return "Organisationsnumret har ändrats från det som utkastet tillhör. Uppgifter och belopp kan tillhöra ett annat företag. Återställ numret eller spara en kopia och skapa en ny årsredovisning. Ingen befintlig uppgift raderas automatiskt.";
+  }
+  if (example && !allowUnchangedExample) {
+    return "Detta är ett exempelutkast med påhittade uppgifter. Skapa en ny årsredovisning för ditt företag innan du betalar eller exporterar.";
+  }
+  return null;
 }

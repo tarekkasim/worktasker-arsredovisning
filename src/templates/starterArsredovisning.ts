@@ -66,7 +66,7 @@ export const starterArsredovisning: Arsredovisning = {
       taxonomyItemName: "se-gen-base:AllmantVerksamheten",
       parentTaxonomyItemName: "se-gen-base:VerksamhetenAbstract",
       type: "xbrli:stringItemType",
-      text: "Företaget bedriver [...].\n\nBolaget har sitt säte i [...] kommun.",
+      text: "",
     } as Belopprad<"xbrli:stringItemType">,
     {
       taxonomyItemName: "se-gen-base:Flerarsoversikt",

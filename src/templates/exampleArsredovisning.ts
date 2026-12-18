@@ -5,6 +5,7 @@ import type { Belopprad } from "@/model/arsredovisning/Belopprad.ts";
 import { BeloppFormat } from "@/model/arsredovisning/BeloppFormat.ts";
 
 export const exampleArsredovisning: Arsredovisning = {
+  exampleDraft: true,
   metadata: {
     taxonomiTyp: "k2",
     taxonomiVersion: "2021-10-31",

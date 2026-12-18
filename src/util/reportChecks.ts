@@ -1,5 +1,6 @@
 import Decimal from "decimal.js";
-import type { Arsredovisning } from "@/model/arsredovisning/Arsredovisning.ts";
+import { type Arsredovisning, reportIdentityProblem } from "@/model/arsredovisning/Arsredovisning.ts";
+import { getConfigValue } from "@/util/configUtils.ts";
 import type { BaseBeloppradComparable } from "@/model/arsredovisning/beloppradtyper/BaseBeloppradComparable.ts";
 
 const unfinished = /\[\s*(?:\.\s*\.\s*\.|…)\s*\]/u;
@@ -50,6 +51,13 @@ export function dispositionTotals(report: Arsredovisning) {
 
 export function reportChecks(report: Arsredovisning, html?: string | null): string[] {
   const issues: string[] = [];
+  const testMode = getConfigValue("VITE_WORKTASKER_ORDER_MODE") === "test" || getConfigValue("VITE_IS_CYPRESS") === "true";
+  const identityProblem = reportIdentityProblem(report, testMode);
+  if (identityProblem) issues.push(identityProblem);
+  const activity = report.forvaltningsberattelse.find(row => row.taxonomyItemName.endsWith(":AllmantVerksamheten"));
+  if (!activity || !("text" in activity) || typeof activity.text !== "string" || !activity.text.replace(/<[^>]*>/g, "").trim()) {
+    issues.push("Fyll i företagets verkliga verksamhet och säte under Förvaltningsberättelse → Verksamheten.");
+  }
   const total = (key: string) => report.balansrakning.find(row =>
     row.taxonomyItemName === "se-gen-base:" + key) as BaseBeloppradComparable | undefined;
   const assets = total("Tillgangar");
