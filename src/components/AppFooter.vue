@@ -4,6 +4,8 @@
     <nav aria-label="Information och villkor">
       <a href="./priser/">Priser</a>
       <RouterLink to="/om">Om tjänsten</RouterLink>
+      <a href="./assets/kopvillkor.html">Köpvillkor</a>
+      <a href="./assets/integritetspolicy.html">Integritetspolicy</a>
     </nav>
   </footer>
 </template>

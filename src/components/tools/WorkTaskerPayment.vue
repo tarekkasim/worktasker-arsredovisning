@@ -100,6 +100,7 @@ onMounted(() => {
         <p v-if="order?.order_id" class="small text-break">Ordernummer: {{ order.order_id }}</p>
       </div>
       <p v-if="!busy && order && !['paid','revoked'].includes(order.status) && blockers.length" role="alert" class="text-danger">{{ blockers.join(" ") }} Stäng rutan och rätta uppgifterna före betalning.</p>
+      <p class="small mb-2">Läs <a href="./assets/kopvillkor.html" target="_blank" rel="noopener">köpvillkoren</a> och <a href="./assets/integritetspolicy.html" target="_blank" rel="noopener">integritetspolicyn</a> före köp. Köpet avser ett företag.</p>
       <button v-if="!busy && order && !['paid','revoked'].includes(order.status) && !blockers.length" class="btn btn-primary w-100" type="button" @click="checkout">Fortsätt till Stripe · {{ WORKTASKER_ORDER_PRICE_INCL_VAT }}</button>
       <button class="btn btn-link mt-1" :disabled="busy" type="button" @click="refresh">Kontrollera status</button>
       <button v-if="order?.order_id" class="btn btn-link" :disabled="busy" type="button" @click="saveReference">Spara privat betalningsreferens</button>
