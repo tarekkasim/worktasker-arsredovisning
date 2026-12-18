@@ -449,7 +449,7 @@ describe("SCB company lookup", () => {
     cy.contains("button","Skapa årsredovisning",{timeout:30000}).click();
     cy.contains("button","Fyll i själv").click();
     cy.get('[data-testid="new-arsredovisning-modal-orgnr"] input, input[data-testid="new-arsredovisning-modal-orgnr"]').first().type("556000-0001");
-    cy.contains("button","Hämta företagsnamn från SCB").should("be.enabled").click();
+    cy.contains(".modal.show button","Hämta företagsnamn från SCB").should("be.enabled").click();
     cy.wait("@scbLookup");
     cy.contains("Företagsnamn hämtat från SCB").should("be.visible");
     cy.contains("SCB Syntetisk Testkund AB").should("be.visible");
@@ -458,6 +458,41 @@ describe("SCB company lookup", () => {
   });
 });
 
+
+describe("SCB lookup in existing company information", () => {
+  it("validates the organization number, preserves existing names until approved, and handles lookup failure", () => {
+    let code = 200;
+    cy.intercept("POST", "/betalning-preview/scb-lookup/", req => {
+      expect(req.body).to.deep.equal({orgnr:"5560000001"});
+      req.reply({statusCode:code, body:code === 200 ? {namn:"SCB Syntetisk Testkund AB"} : {}});
+    }).as("editScbLookup");
+    cy.visit("/betalning-preview/");
+    cy.contains("button", "Visa exempel", {timeout:30000}).click();
+    cy.contains("a", /^Grunduppgifter$/).click();
+    cy.get("#foretagsnamn").then(el => {
+      if (!el.is(":visible")) cy.contains("button", "Företagsinformation").click();
+    });
+    cy.get("#foretagsnamn").clear().type("Befintligt företagsnamn AB");
+    cy.get("#organisationsnummer").clear().type("556000-0002");
+    cy.get('[data-testid="edit-scb-lookup"]').should("be.disabled");
+    cy.get("#organisationsnummer").clear().type("556000-0001");
+    cy.get('[data-testid="edit-scb-lookup"]').should("be.enabled").click();
+    cy.wait("@editScbLookup");
+    cy.contains("Företagsnamn hämtat från SCB").should("be.visible");
+    cy.get("#foretagsnamn").should("have.value","Befintligt företagsnamn AB");
+    cy.contains("button","Använd företagsnamnet från SCB").click();
+    cy.get("#foretagsnamn").should("have.value","SCB Syntetisk Testkund AB");
+    cy.get("#foretagsnamn").clear();
+    cy.get('[data-testid="edit-scb-lookup"]').click();
+    cy.wait("@editScbLookup");
+    cy.get("#foretagsnamn").should("have.value","SCB Syntetisk Testkund AB");
+    cy.then(() => { code = 404; });
+    cy.get('[data-testid="edit-scb-lookup"]').click();
+    cy.wait("@editScbLookup");
+    cy.contains("Företaget hittades inte hos SCB").should("be.visible");
+    cy.get("#foretagsnamn").should("have.value","SCB Syntetisk Testkund AB");
+  });
+});
 
 describe("Published signing wizard lifecycle", () => {
   it("opens a fresh report after load, closes and reopens without losing the app", () => {
