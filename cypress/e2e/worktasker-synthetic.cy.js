@@ -775,3 +775,66 @@ describe("Partial Bolagsverket coverage", () => {
     cy.get('[data-testid="bv-history"]').should("contain","2024-12-31");
   });
 });
+
+
+describe("Bolagsverket bulk history", () => {
+  it("reviews two matching years, skips ambiguous documents and fills only empty cells", () => {
+    const documents=[
+      {id:"bulk-2024",periodEnd:"2024-12-31",registered:"2025-04-04",format:"application/zip"},
+      {id:"bulk-2023",periodEnd:"2023-12-31",registered:"2024-04-04",format:"application/zip"},
+      {id:"bulk-2022-a",periodEnd:"2022-12-31",registered:"2023-04-04",format:"application/zip"},
+      {id:"bulk-2022-b",periodEnd:"2022-12-31",registered:"2023-05-04",format:"application/zip"}
+    ];
+    const compared=[];
+    cy.intercept("POST","/betalning-preview/scb-lookup/history.php",req=>{
+      expect(req.body.orgnr).to.eq("5560000001");
+      if(req.body.action==="list") return req.reply({body:{documents}});
+      const doc=documents.find(d=>d.id===req.body.id);
+      expect(doc.id).to.be.oneOf(["bulk-2024","bulk-2023"]);
+      expect(req.body.start).to.eq(doc.periodEnd.slice(0,4)+"-01-01");
+      expect(req.body.end).to.eq(doc.periodEnd);
+      compared.push(doc.id);
+      req.reply({body:{orgnr:"5560000001",start:req.body.start,end:req.body.end,currency:"SEK",
+        documentId:doc.id,registered:doc.registered,values:{Nettoomsattning:doc.id==="bulk-2024"?"1000":"2000",ResultatEfterFinansiellaPoster:"300"}}});
+    }).as("bulk");
+    cy.visit("/betalning-preview/");
+    cy.contains("button","Skapa årsredovisning",{timeout:30000}).click();
+    cy.contains("button","Fyll i själv").click();
+    cy.get('[data-testid="new-arsredovisning-modal-orgnr"] input, input[data-testid="new-arsredovisning-modal-orgnr"]').first().type("556000-0001");
+    cy.contains(".modal.show button",/^Skapa$/).click();
+    cy.contains("a",/^Grunduppgifter$/).click();
+    cy.get("#startdatumNuvarande").then(el=>{
+      if(!el.is(":visible"))cy.contains("button",/^Räkenskapsår$/).click();
+    });
+    cy.get("#startdatumNuvarande").clear().type("2025-01-01");
+    cy.get("#slutdatumNuvarande").clear().type("2025-12-31");
+    for(let i=1;i<=3;i++){
+      cy.get("#verksamhetsarTidigareAktivt"+i).check();
+      cy.get("#startdatumTidigare"+i).clear().type((2025-i)+"-01-01");
+      cy.get("#slutdatumTidigare"+i).clear().type((2025-i)+"-12-31");
+    }
+    cy.contains("a",/^Förvaltningsberättelse$/).click();
+    cy.get('[data-testid="bv-comparison"]').then(el=>{
+      if(!el.is(":visible"))cy.contains("button","Flerårsöversikt").click();
+    });
+    const sales=i=>'[data-testid^="edit-se-gen-base:Nettoomsattning"][data-testid$="previous-year-'+i+'"]';
+    const profit=i=>'[data-testid^="edit-se-gen-base:ResultatEfterFinansiellaPoster"][data-testid$="previous-year-'+i+'"]';
+    cy.get(sales(1)).filter(":visible").clear().type("0");
+    cy.get(sales(2)).filter(":visible").clear();
+    cy.get(sales(3)).filter(":visible").clear();
+    cy.get(profit(1)).filter(":visible").clear();
+    cy.get(profit(2)).filter(":visible").clear();
+    cy.contains("button","Hämta alla tidigare år").click();
+    cy.get('[data-testid="bv-batch"]').should("contain","2024-12-31").and("contain","2023-12-31").and("contain","Flera rapporter");
+    cy.contains("button","Fyll i 3 tomma historiska fält").should("be.enabled");
+    cy.get(sales(2)).filter(":visible").should("have.value","");
+    cy.contains("button","Fyll i 3 tomma historiska fält").click();
+    cy.get(sales(1)).filter(":visible").should("have.value","0");
+    cy.get(sales(2)).filter(":visible").should("have.value","2000");
+    cy.get(sales(3)).filter(":visible").should("have.value","");
+    cy.get(profit(1)).filter(":visible").should("have.value","300");
+    cy.get(profit(2)).filter(":visible").should("have.value","300");
+    cy.contains("button","Fyll i 0 tomma historiska fält").should("be.disabled");
+    cy.then(()=>expect(compared).to.deep.equal(["bulk-2024","bulk-2023"]));
+  });
+});
