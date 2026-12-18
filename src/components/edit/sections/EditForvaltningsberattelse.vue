@@ -99,6 +99,7 @@ function calculateDispositionTotals() {
       <EditForvaltningsberattelseFlerarsoversikt
         v-if="group.xmlName === 'se-gen-base:Flerarsoversikt'"
         :arsredovisning="arsredovisning"
+        :activity-row="activityRow"
         :group-taxonomy-item="
           availableTaxonomyItems.childrenFlat.find(
             (item) => item.xmlName === 'se-gen-base:Flerarsoversikt',
@@ -115,6 +116,7 @@ function calculateDispositionTotals() {
         </button>
       </template>
       <template v-else>
+        <p v-if="group.xmlName === 'se-gen-base:VerksamhetenAbstract' && !reportIdentityProblem(arsredovisning)" class="small">Du kan även granska och återanvända tidigare verksamhetstext under Flerårsöversikt.</p>
         <div v-if="group.xmlName === 'se-gen-base:VerksamhetenAbstract' && activitySuggestion" class="border rounded p-3 mb-3" data-testid="bv-activity-suggestion">
           <strong>Förslag från Bolagsverket</strong>
           <p class="mt-2 mb-2" style="white-space: pre-wrap">{{ activitySuggestion }}</p>

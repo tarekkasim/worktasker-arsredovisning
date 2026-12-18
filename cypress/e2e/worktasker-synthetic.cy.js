@@ -671,16 +671,14 @@ describe("Bolagsverket reviewed comparison values", () => {
       else {
         expect(req.body).to.deep.equal({orgnr:"5560000001",action:"compare",id:"test-2024",start:"2024-01-01",end:"2024-12-31",currency:"SEK"});
         req.reply({statusCode:200,body:{orgnr:"5560000001",start:"2024-01-01",end:"2024-12-31",currency:"SEK",
-          documentId:"test-2024",registered:"2025-04-04",values:{Nettoomsattning:"12345",ResultatEfterFinansiellaPoster:"98765",Soliditet:"45.25"}}});
+          documentId:"test-2024",registered:"2025-04-04",values:{Nettoomsattning:"12345",ResultatEfterFinansiellaPoster:"98765",Soliditet:"45.25"},checks:{Tillgangar:"100000"},texts:{AllmantVerksamheten:"IT-konsultverksamhet i Uppsala.",RedovisningsVarderingsprinciper:"Tidigare K2-principer."}}});
       }
     }).as("comparison");
     cy.visit("/betalning-preview/");
-    cy.contains("button","Visa exempel",{timeout:30000}).click();
-    cy.contains("a",/^Grunduppgifter$/).click();
-    cy.get("#organisationsnummer").then(el=>{
-      if(!el.is(":visible"))cy.contains("button","Företagsinformation").click();
-    });
-    cy.get("#organisationsnummer").clear().type("556000-0001");
+    cy.contains("button","Skapa årsredovisning",{timeout:30000}).click();
+    cy.contains("button","Fyll i själv").click();
+    cy.get('[data-testid="new-arsredovisning-modal-orgnr"] input, input[data-testid="new-arsredovisning-modal-orgnr"]').first().type("556000-0001");
+    cy.contains(".modal.show button",/^Skapa$/).click();
     cy.contains("a",/^Förvaltningsberättelse$/).click();
     cy.get('[data-testid="bv-comparison"]').then(el=>{
       if(!el.is(":visible"))cy.contains("button","Flerårsöversikt").click();
@@ -690,7 +688,9 @@ describe("Bolagsverket reviewed comparison values", () => {
     const profit='[data-testid^="edit-se-gen-base:ResultatEfterFinansiellaPoster"][data-testid$="previous-year-1"]';
     cy.get(sales).filter(":visible").clear();
     cy.get(currentSales).filter(":visible").invoke("val").as("currentSales");
-    cy.get(profit).filter(":visible").invoke("val").as("priorProfit");
+    cy.get(profit).filter(":visible").clear().type("20000").invoke("val").as("priorProfit");
+    const solidity='[data-testid^="edit-se-gen-base:Soliditet"][data-testid$="previous-year-1"]';
+    cy.get(solidity).filter(":visible").clear().type("50");
     cy.contains("button","Hämta förslag från Bolagsverket").click();
     cy.wait("@comparison");
     cy.contains("button","Granska nyckeltal").click();
@@ -703,6 +703,12 @@ describe("Bolagsverket reviewed comparison values", () => {
     cy.get(sales).filter(":visible").should("have.value","12345");
     cy.get("@currentSales").then(value=>cy.get(currentSales).filter(":visible").should("have.value",value));
     cy.get("@priorProfit").then(value=>cy.get(profit).filter(":visible").should("have.value",value));
+    cy.get('[data-testid="bv-prior-policy"]').should("contain","Tidigare K2-principer.").and("contain","Befintlig not bevaras");
+    cy.get('[data-testid="bv-historical-checks"]').should("contain","Summa tillgångar");
+    cy.contains("button","Använd tidigare verksamhetstext").click();
+    cy.contains("button","Använd tidigare verksamhetstext").should("not.exist");
+    cy.contains("button","Verksamheten").then(el=>{if(el.attr("aria-expanded")!=="true")cy.wrap(el).click();});
+    cy.get("textarea").first().should("have.value","IT-konsultverksamhet i Uppsala.");
   });
 });
 

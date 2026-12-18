@@ -1,19 +1,25 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, ref, watch } from "vue";
-import type { Arsredovisning } from "@/model/arsredovisning/Arsredovisning.ts";
+import { type Arsredovisning, reportIdentityProblem } from "@/model/arsredovisning/Arsredovisning.ts";
 import type { Belopprad } from "@/model/arsredovisning/Belopprad.ts";
 import { isBeloppradComparable } from "@/model/arsredovisning/beloppradtyper/BaseBeloppradComparable.ts";
 
-const props = defineProps<{report: Arsredovisning;rows: Belopprad[]}>();
+import { verifiedCompany } from "@/util/companyLookup.ts";
+import { isBeloppradString } from "@/model/arsredovisning/beloppradtyper/BeloppradString.ts";
+const props = defineProps<{report: Arsredovisning;rows: Belopprad[];activityRow?: Belopprad}>();
 const metrics = [
   { key: "Nettoomsattning", label: "Nettoomsättning", type: "xbrli:monetaryItemType" },
   { key: "ResultatEfterFinansiellaPoster", label: "Resultat efter finansiella poster", type: "xbrli:monetaryItemType" },
+  { key: "Tillgangar", label: "Balansomslutning", type: "xbrli:monetaryItemType" },
   { key: "Soliditet", label: "Soliditet", type: "xbrli:pureItemType" },
 ] as const;
 type Metric = typeof metrics[number]["key"];
 type Filing = {id:string;periodEnd:string;registered:string;format:string};
 type Period = {startdatum:string;slutdatum:string};
-type Preview = {filing:Filing;period:Period;index:number;values:Partial<Record<Metric,string>>};
+const checkLabels = {Tillgangar:"Summa tillgångar",EgetKapital:"Eget kapital",EgetKapitalSkulder:"Summa eget kapital och skulder",AretsResultat:"Årets resultat"} as const;
+type Check = keyof typeof checkLabels;
+type TextKey = "AllmantVerksamheten"|"RedovisningsVarderingsprinciper";
+type Preview = {filing:Filing;period:Period;index:number;values:Partial<Record<Metric,string>>;checks:Partial<Record<Check,string>>;texts:Partial<Record<TextKey,string>>};
 const date = /^\d{4}-\d{2}-\d{2}$/;
 const documentId = /^[A-Za-z0-9][A-Za-z0-9._~-]{0,255}$/;
 const org = computed(()=>props.report.foretagsinformation.organisationsnummer.replace(/-/g,""));
@@ -22,11 +28,12 @@ const periods = computed(()=>props.report.verksamhetsarTidigare.slice(0,3));
 const eligible = (p:Period) => date.test(p.startdatum)&&date.test(p.slutdatum)&&p.startdatum<=p.slutdatum&&
   date.test(props.report.verksamhetsarNuvarande.startdatum)&&p.slutdatum<props.report.verksamhetsarNuvarande.startdatum&&
   periods.value.filter(y=>y.slutdatum===p.slutdatum).length===1;
-const ready = computed(()=>/^55[69]\d{7}$/.test(org.value)&&["SEK","EUR"].includes(currency.value)&&periods.value.some(eligible));
+const ready = computed(()=>!reportIdentityProblem(props.report)&&/^55[69]\d{7}$/.test(org.value)&&["SEK","EUR"].includes(currency.value)&&periods.value.some(eligible));
 const busy=ref(false), message=ref(""), filings=ref<Filing[]>([]), preview=ref<Preview|null>(null);
 const selection=ref<Metric[]>([]);
 let revision=0, controller:AbortController|null=null;
-const identity = ()=>JSON.stringify([props.report.id,org.value,currency.value,props.report.verksamhetsarNuvarande.startdatum,periods.value]);
+const identity = ()=>JSON.stringify([props.report.id,org.value,currency.value,props.report.verksamhetsarNuvarande.startdatum,reportIdentityProblem(props.report),periods.value]);
+const knownFilings = computed(()=>verifiedCompany(props.report.companyLookup,org.value)?.documents ?? null);
 const matches = computed(()=>filings.value.flatMap(f=>periods.value.map((p,index)=>({filing:f,period:p,index}))
   .filter(x=>eligible(x.period)&&x.period.slutdatum===f.periodEnd)));
 function reset(){
@@ -42,7 +49,7 @@ function validFiling(x:unknown):x is Filing{
   return typeof f.id==="string"&&documentId.test(f.id)&&typeof f.periodEnd==="string"&&date.test(f.periodEnd)
     &&typeof f.registered==="string"&&date.test(f.registered)&&typeof f.format==="string"&&f.format.length<=80;
 }
-function validValue(metric:Metric,value:unknown):value is string {
+function validValue(metric:Metric|Check,value:unknown):value is string {
   return typeof value==="string"&&(metric==="Soliditet"?/^-?\d{1,12}(?:\.\d{1,6})?$/:/^-?\d{1,12}$/).test(value);
 }
 function rowFor(metric:Metric){
@@ -59,12 +66,57 @@ const suggestions = computed(()=>metrics.flatMap(m=>{
   const value=preview.value?.values[m.key];
   return value===undefined?[]:[{...m,value,existing:current(m.key)}];
 }));
-function format(value:string,metric:Metric){
+function format(value:string,metric:Metric|Check){
   return new Intl.NumberFormat("sv-SE",{maximumFractionDigits:6}).format(Number(value))+
     (metric==="Soliditet"?" %":" "+currency.value);
 }
+function validText(value:unknown):value is string {
+  return typeof value==="string"&&value.trim().length>0&&value.length<=12000&&!/[<>]/.test(value)&&
+    !Array.from(value).some(c=>{const code=c.charCodeAt(0);return (code<32&&![9,10,13].includes(code))||code===127;});
+}
+function checkLocal(key:Check):string|undefined {
+  const p=preview.value;
+  if(!p||p.index!==0)return undefined;
+  const list=key==="AretsResultat"?props.report.resultatrakning:props.report.balansrakning;
+  const rows=list.filter(r=>r.taxonomyItemName==="se-gen-base:"+key&&r.type==="xbrli:monetaryItemType");
+  const row=rows.length===1?rows[0]:null;
+  const amount=row&&isBeloppradComparable(row)?row.beloppTidigareAr[p.index]:undefined;
+  return validValue(key,amount)?amount:undefined;
+}
+const checks=computed(()=>Object.entries(preview.value?.checks??{}).map(([key,value])=>({
+  key:key as Check,label:checkLabels[key as Check],value,local:checkLocal(key as Check)
+})));
+const immediatelyPrevious = computed(()=>preview.value?.index===0&&
+  periods.value.every(p=>p.slutdatum<=preview.value!.period.slutdatum));
+const previousActivity=computed(()=>immediatelyPrevious.value?preview.value?.texts.AllmantVerksamheten:null);
+const previousPolicy=computed(()=>immediatelyPrevious.value?preview.value?.texts.RedovisningsVarderingsprinciper:null);
+const noteRow=computed(()=>{
+  const rows=props.report.noter.filter(r=>r.taxonomyItemName==="se-gen-base:RedovisningsVarderingsprinciper"&&
+     r.parentTaxonomyItemName==="se-gen-base:RedovisningsprinciperAbstract"&&isBeloppradString(r));
+  return rows.length===1?rows[0]:undefined;
+});
+const blankText=(row:Belopprad|undefined)=>!!row&&isBeloppradString(row)&&!row.text?.trim();
+const canApplyPreviousActivity=computed(()=>ready.value&&!!previousActivity.value&&blankText(props.activityRow));
+const canApplyPreviousPolicy=computed(()=>ready.value&&!!previousPolicy.value&&blankText(noteRow.value));
+function applyText(key:TextKey){
+  if(!ready.value||!immediatelyPrevious.value||busy.value)return;
+  const row=key==="AllmantVerksamheten"?props.activityRow:noteRow.value;
+  const text=preview.value?.texts[key];
+  if(row&&isBeloppradString(row)&&!row.text?.trim()&&validText(text)){
+    row.text=text;
+    message.value="Historisk text införd som utkast. Kontrollera att den fortfarande gäller.";
+  }
+}
+function useKnownFilings(){
+  if(!ready.value||knownFilings.value===null)return false;
+  filings.value=knownFilings.value;
+  preview.value=null;selection.value=[];
+  message.value=matches.value.length?"Välj en registrerad rapport för ett tidigare räkenskapsår.":"Inga registrerade digitala årsredovisningar matchar dina tidigare räkenskapsår.";
+  return true;
+}
 async function request(action:"list"|"compare",match?:{filing:Filing;period:Period;index:number}){
   if(!ready.value||busy.value)return;
+  if(action==="list"&&useKnownFilings())return;
   if(action==="compare"&&(!match||!matches.value.some(x=>x.index===match.index&&x.filing.id===match.filing.id)))return;
   const snapshot=identity(), nonce=++revision;
   const activeController=new AbortController();
@@ -100,8 +152,22 @@ async function request(action:"list"|"compare",match?:{filing:Filing;period:Peri
       if(!validValue(m.key,value))throw Error("invalid value");
       values[m.key]=value;
     }
-    preview.value={...match,period:{...match.period},values};
-    message.value=Object.keys(values).length?"Granska rapportens värden. Bara tomma fält kan fyllas i här.":"Inga entydiga nyckeltal kunde verifieras i rapporten.";
+    const checks:Preview["checks"]={};
+    const texts:Preview["texts"]={};
+    for(const key of Object.keys(checkLabels) as Check[]){
+      const value=result.checks?.[key];
+      if(value===undefined)continue;
+      if(!validValue(key,value))throw Error("invalid check");
+      checks[key]=value;
+    }
+    for(const key of ["AllmantVerksamheten","RedovisningsVarderingsprinciper"] as const){
+      const value=result.texts?.[key];
+      if(value===undefined)continue;
+      if(!validText(value))throw Error("invalid text");
+      texts[key]=value;
+    }
+    preview.value={...match,period:{...match.period},values,checks,texts};
+    message.value=Object.keys(values).length||Object.keys(texts).length||Object.keys(checks).length?"Granska rapportens värden. Bara tomma fält kan fyllas i här.":"Inga entydiga nyckeltal kunde verifieras i rapporten.";
   }catch{
     if(nonce===revision)message.value="Bolagsverkets dokumenttjänst är tillfälligt otillgänglig. Du kan fylla i värdena manuellt.";
   }finally{
@@ -111,7 +177,7 @@ async function request(action:"list"|"compare",match?:{filing:Filing;period:Peri
 }
 function apply(){
   const p=preview.value;
-  if(!p||busy.value||!eligible(p.period)||periods.value[p.index]?.startdatum!==p.period.startdatum||
+  if(!p||!ready.value||busy.value||!eligible(p.period)||periods.value[p.index]?.startdatum!==p.period.startdatum||
     periods.value[p.index]?.slutdatum!==p.period.slutdatum)return;
   let applied=0;
   for(const metric of selection.value){
@@ -129,12 +195,12 @@ function apply(){
 
 <template>
   <div class="border rounded p-3 my-3" data-testid="bv-comparison">
-    <h3 class="h6">Jämförelsetal från Bolagsverket</h3>
-    <p class="small">Hämta nettoomsättning, resultat efter finansiella poster och soliditet från tidigare registrerade K2-årsredovisningar. Befintliga belopp ändras inte.</p>
+    <h3 class="h6">Återanvänd tidigare årsredovisning</h3>
+    <p class="small">Granska nyckeltal, verksamhetstext och redovisningsprinciper från tidigare registrerade K2-årsredovisningar. Befintliga uppgifter ändras inte.</p>
     <button class="btn btn-outline-primary" type="button" :disabled="!ready||busy" @click="request('list')">
       {{ busy?"Hämtar…":"Hämta förslag från Bolagsverket" }}
     </button>
-    <p v-if="!ready" class="small text-muted mt-2">Ange organisationsnummer, valuta och tidigare räkenskapsår under Grunduppgifter först.</p>
+    <p v-if="!ready" class="small text-muted mt-2">Kontrollera företagets identitet, valuta och tidigare räkenskapsår under Grunduppgifter först.</p>
     <p v-if="message" class="small mt-2" role="status">{{ message }}</p>
     <ul v-if="matches.length" class="list-group list-group-flush">
       <li v-for="match in matches" :key="match.filing.id" class="list-group-item px-0 d-flex flex-wrap gap-2 justify-content-between align-items-center">
@@ -142,7 +208,7 @@ function apply(){
         <button type="button" class="btn btn-sm btn-outline-primary" :disabled="busy" @click="request('compare',match)">Granska nyckeltal</button>
       </li>
     </ul>
-    <div v-if="preview&&suggestions.length" class="mt-3" data-testid="bv-comparison-preview">
+    <div v-if="preview&&(suggestions.length||checks.length||previousActivity||previousPolicy)" class="mt-3" data-testid="bv-comparison-preview">
       <p class="small">Källa: Bolagsverket, registrerad {{ preview.filing.registered }}. Räkenskapsår {{ preview.period.startdatum }} – {{ preview.period.slutdatum }}. Värden kan vara avrundade i källdokumentet.</p>
       <div v-for="item in suggestions" :key="item.key" class="border-top py-2">
         <div class="fw-semibold">{{ item.label }}</div>
@@ -158,7 +224,34 @@ function apply(){
         </div>
         <div v-else class="small">Fältet kunde inte matchas. Fyll i det manuellt.</div>
       </div>
-      <button type="button" class="btn btn-primary mt-2" :disabled="busy||!selection.length" @click="apply">För in valda värden</button>
+      <button v-if="suggestions.length" type="button" class="btn btn-primary mt-2" :disabled="busy||!selection.length" @click="apply">För in valda värden</button>
+      <section v-if="previousActivity" class="border-top mt-3 pt-3" data-testid="bv-prior-activity">
+        <h4 class="h6">Tidigare års allmänna verksamhetsbeskrivning</h4>
+        <p style="white-space:pre-wrap">{{ previousActivity }}</p>
+        <p class="small">Kontrollera att texten, inklusive eventuella datum och säte, fortfarande stämmer för det nya året.</p>
+        <button v-if="canApplyPreviousActivity" class="btn btn-outline-primary" type="button" @click="applyText('AllmantVerksamheten')">Använd tidigare verksamhetstext</button>
+        <p v-else class="small">Befintlig verksamhetstext ändras inte.</p>
+      </section>
+      <section v-if="previousPolicy" class="border-top mt-3 pt-3" data-testid="bv-prior-policy">
+        <h4 class="h6">Tidigare redovisnings- och värderingsprinciper</h4>
+        <p style="white-space:pre-wrap">{{ previousPolicy }}</p>
+        <p class="small">Kontrollera mot gällande regler och årets förhållanden innan texten återanvänds i Noter.</p>
+        <button v-if="canApplyPreviousPolicy" class="btn btn-outline-primary" type="button" @click="applyText('RedovisningsVarderingsprinciper')">Använd tidigare redovisningsprinciper</button>
+        <p v-else class="small">Befintlig not bevaras. Granska texten och komplettera manuellt under Noter.</p>
+      </section>
+      <section v-if="checks.length" class="border-top mt-3 pt-3" data-testid="bv-historical-checks">
+        <h4 class="h6">Kontroll mot föregående års bokföring</h4>
+        <p class="small">Jämför registrerade kontrolltal med jämförelsekolumnen i resultat- och balansräkningen. Avrundning i källan kan ge differenser.</p>
+        <div v-for="check in checks" :key="check.key" class="border-top py-2 small">
+          <strong>{{ check.label }}</strong>
+          <div>Registrerad rapport: {{ format(check.value,check.key) }}</div>
+          <div v-if="check.local!==undefined">Ditt jämförelsevärde: {{ format(check.local,check.key) }}.
+            <span v-if="Number(check.local)!==Number(check.value)" class="text-warning-emphasis fw-semibold">Avviker – kontrollera bokföringen.</span>
+            <span v-else>Stämmer överens.</span>
+          </div>
+          <div v-else>Inget jämförbart belopp tillgängligt.</div>
+        </div>
+      </section>
     </div>
   </div>
 </template>
