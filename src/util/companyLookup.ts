@@ -7,7 +7,10 @@ export type CompanyLookup = {
 };
 const date = /^\d{4}-\d{2}-\d{2}$/;
 const plain = (x: unknown, max: number): x is string =>
-  typeof x === "string" && x.trim().length > 0 && x.length <= max && !/[<>\x00-\x08\x0b\x0c\x0e-\x1f\x7f]/.test(x);
+  typeof x === "string" && x.trim().length > 0 && x.length <= max && !/[<>]/.test(x) && !Array.from(x).some(char => {
+    const code = char.charCodeAt(0);
+    return (code < 32 && ![9,10,13].includes(code)) || code === 127;
+  });
 export function validFiling(x: unknown): x is Filing {
   if (!x || typeof x !== "object") return false;
   const f = x as Partial<Filing>;
