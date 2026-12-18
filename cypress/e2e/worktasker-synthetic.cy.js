@@ -624,3 +624,37 @@ describe("Launch pricing matches checkout configuration", () => {
     });
   }
 });
+
+describe("Bolagsverket annual report history", () => {
+  it("lists available reports on demand, preserves current fields and clears stale results", () => {
+    let code=200;
+    cy.intercept("POST","/betalning-preview/scb-lookup/history.php",req=>{
+      expect(req.body).to.deep.equal({orgnr:"5560000001",action:"list"});
+      req.reply({statusCode:code,body:code===200?{documents:[
+        {id:"test-annual-report",periodEnd:"2025-12-31",registered:"2026-04-04",format:"application/zip"}
+      ]}:{}});
+    }).as("bvHistory");
+    cy.visit("/betalning-preview/");
+    cy.contains("button","Visa exempel",{timeout:30000}).click();
+    cy.contains("a",/^Grunduppgifter$/).click();
+    cy.get("#foretagsnamn").then(el=>{
+      if(!el.is(":visible"))cy.contains("button","Företagsinformation").click();
+    });
+    cy.get("#foretagsnamn").clear().type("Befintligt AB");
+    cy.get("#organisationsnummer").clear().type("556000-0002");
+    cy.get('[data-testid="bv-history-list"]').should("be.disabled");
+    cy.get("#organisationsnummer").clear().type("556000-0001");
+    cy.get('[data-testid="bv-history-list"]').should("be.enabled").click();
+    cy.wait("@bvHistory");
+    cy.get('[data-testid="bv-history"]').should("contain","2025-12-31").and("contain","2026-04-04");
+    cy.get("#foretagsnamn").should("have.value","Befintligt AB");
+    cy.get("#organisationsnummer").clear().type("556000-0019");
+    cy.get('[data-testid="bv-history"]').should("not.contain","2025-12-31");
+    cy.get("#organisationsnummer").clear().type("556000-0001");
+    cy.then(()=>{code=429;});
+    cy.get('[data-testid="bv-history-list"]').click();
+    cy.wait("@bvHistory");
+    cy.get('[data-testid="bv-history"]').should("contain","Försök igen om en minut");
+    cy.get("#foretagsnamn").should("have.value","Befintligt AB");
+  });
+});
