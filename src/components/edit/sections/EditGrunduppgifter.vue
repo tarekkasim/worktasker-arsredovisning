@@ -11,7 +11,10 @@ import CommonFileInput from "@/components/common/CommonFileInput.vue";
 import CommonDeleteButton from "@/components/common/CommonDeleteButton.vue";
 import CommonAccordion from "@/components/common/CommonAccordion.vue";
 import CommonAccordionItem from "@/components/common/CommonAccordionItem.vue";
-import CommonOrgnrInput from "@/components/common/CommonOrgnrInput.vue";
+import { ref, watch } from "vue";
+import CommonOrgnrInput, {
+  type OrgnrValidationStatus,
+} from "@/components/common/CommonOrgnrInput.vue";
 
 /** Årsredovisningen som innehåller grunduppgifterna. */
 const arsredovisning = defineModel<Arsredovisning>("arsredovisning", {
@@ -19,6 +22,63 @@ const arsredovisning = defineModel<Arsredovisning>("arsredovisning", {
 });
 
 const maxLogoSizeKB = 512;
+
+const orgnrValidationStatus = ref<OrgnrValidationStatus>("awaiting_input");
+const lookupBusy = ref(false);
+const lookupMessage = ref("");
+const lookupName = ref("");
+const normalizedOrg = () =>
+  arsredovisning.value.foretagsinformation.organisationsnummer.replace(/-/g, "");
+let lookupRevision = 0;
+
+watch(normalizedOrg, () => {
+  lookupRevision++;
+  lookupMessage.value = "";
+  lookupName.value = "";
+});
+
+async function lookupCompany() {
+  if (lookupBusy.value || orgnrValidationStatus.value !== "ok") return;
+  const number = normalizedOrg();
+  const revision = ++lookupRevision;
+  lookupBusy.value = true;
+  lookupMessage.value = "";
+  lookupName.value = "";
+  try {
+    const response = await fetch(new URL("scb-lookup/", window.location.href), {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ orgnr: number }),
+      cache: "no-store",
+      credentials: "same-origin",
+      signal: AbortSignal.timeout(10000),
+    });
+    if (revision !== lookupRevision || number !== normalizedOrg()) return;
+    if (response.status === 404) {
+      lookupMessage.value = "Företaget hittades inte hos SCB. Ange företagsnamnet manuellt.";
+      return;
+    }
+    if (!response.ok) throw new Error("lookup");
+    const result = await response.json() as { namn?: unknown };
+    if (typeof result.namn !== "string" || !result.namn.trim() || result.namn.length > 512)
+      throw new Error("lookup");
+    if (revision !== lookupRevision || number !== normalizedOrg()) return;
+    lookupName.value = result.namn.trim();
+    if (!arsredovisning.value.foretagsinformation.foretagsnamn)
+      arsredovisning.value.foretagsinformation.foretagsnamn = lookupName.value;
+    lookupMessage.value = "Företagsnamn hämtat från SCB. Kontrollera att det stämmer.";
+  } catch {
+    if (revision === lookupRevision)
+      lookupMessage.value = "SCB-uppslagning är tillfälligt otillgänglig. Du kan fortsätta manuellt.";
+  } finally {
+    lookupBusy.value = false;
+  }
+}
+
+function applyCompanyName() {
+  if (lookupName.value && orgnrValidationStatus.value === "ok")
+    arsredovisning.value.foretagsinformation.foretagsnamn = lookupName.value;
+}
 
 function onLogoFilePicked(file: File) {
   const fileReader = new FileReader();
@@ -55,7 +115,27 @@ function onLogoFilePicked(file: File) {
           id="organisationsnummer"
           v-model.trim="arsredovisning.foretagsinformation.organisationsnummer"
           class="form-control"
+          @validation-status-change="orgnrValidationStatus = $event"
         />
+        <button
+          type="button"
+          class="btn btn-outline-primary mt-3"
+          data-testid="edit-scb-lookup"
+          :disabled="lookupBusy || orgnrValidationStatus !== 'ok'"
+          @click="lookupCompany"
+        >
+          {{ lookupBusy ? "Hämtar företagsnamn…" : "Hämta företagsnamn från SCB" }}
+        </button>
+        <p v-if="lookupMessage" role="status" class="small mt-2 mb-1">{{ lookupMessage }}</p>
+        <p v-if="lookupName" class="fw-semibold mt-2 mb-1">{{ lookupName }}</p>
+        <button
+          v-if="lookupName && lookupName !== arsredovisning.foretagsinformation.foretagsnamn"
+          type="button"
+          class="btn btn-outline-primary mt-2"
+          @click="applyCompanyName"
+        >
+          Använd företagsnamnet från SCB
+        </button>
       </div>
 
       <hr />
