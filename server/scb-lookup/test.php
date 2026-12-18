@@ -51,3 +51,19 @@ try {
   check(wt_bv_credentials($dir,'test')===null);
 } finally { if (is_file($path)) unlink($path); rmdir($dir); }
 echo "Bolagsverket adapter offline validation passed\n";
+
+require __DIR__.'/history-lib.php';
+check(wt_bv_document_id('abcdef-1234'));
+check(!wt_bv_document_id('../invalid'));
+check(!wt_bv_document_id('a/b'));
+check(!wt_bv_date('2025-02-29'));
+check(wt_bv_date('2024-02-29'));
+$first=['dokumentId'=>'abc1','rapporteringsperiodTom'=>'2024-12-31','registreringstidpunkt'=>'2025-04-04','filformat'=>'application/zip'];
+$second=['dokumentId'=>'abc2','rapporteringsperiodTom'=>'2025-12-31','registreringstidpunkt'=>'2026-04-09T12:30:00Z','filformat'=>'application/zip'];
+$items=wt_bv_parse_documents(['dokument'=>[$first,$second]]);
+check(is_array($items) && $items[0]['id']==='abc2' && $items[0]['registered']==='2026-04-09');
+check(wt_bv_parse_documents(['dokument'=>[]])===[]);
+check(wt_bv_parse_documents(['dokument'=>[$first,$first]])===null);
+check(wt_bv_parse_documents(['dokument'=>[array_replace($first,['dokumentId'=>'../'])]])===null);
+check(wt_bv_parse_documents(['unknown'=>[]])===null);
+echo "Bolagsverket annual report list validation passed\n";
