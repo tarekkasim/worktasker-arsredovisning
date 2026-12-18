@@ -116,3 +116,12 @@ if (class_exists('ZipArchive')) {
     } finally {unlink($tmp);}
 } else throw new RuntimeException('ZIP extension must be enabled for comparison tests');
 echo "Bolagsverket comparison security, scale and identity tests passed\n";
+
+// K2 2024 entry points retain the 2021 base concepts (official package rev20250312).
+foreach (['risbs','risab','raibs','raiab'] as $entry) {
+    $modern=str_replace(['gaap/k2/risbs/2017-09-30/se-k2-risbs-2017-09-30.xsd','gen-base/2017-09-30'],['gaap/k2-all/ab/'.$entry.'/2024-09-12/se-k2-ab-'.$entry.'-2024-09-12.xsd','gen-base/2021-10-31'],$fixture);
+    check($extract($modern)===$expected);
+    check($extract(str_replace('gen-base/2021-10-31','gen-base/2024-09-12',$modern))===[]);
+    check($extract(str_replace('k2-all/ab/','k3-all/ab/',$modern))===null);
+}
+echo "K2 2024 entry point regression passed\n";
