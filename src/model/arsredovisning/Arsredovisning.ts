@@ -1,3 +1,4 @@
+import type { CompanyLookup } from "@/util/companyLookup.ts";
 import type { Belopprad } from "@/model/arsredovisning/Belopprad.ts";
 import { BeloppFormat } from "@/model/arsredovisning/BeloppFormat.ts";
 import type { Faststallelseintyg } from "@/model/arsredovisning/Faststallelseintyg.ts";
@@ -5,6 +6,7 @@ import type { Redovisningsinformation } from "@/model/arsredovisning/Redovisning
 import type { TodoList } from "@/model/todolist/TodoList.ts";
 
 export interface Arsredovisning {
+  companyLookup?: CompanyLookup; // Källa, organisationsnummer och hämtade förslag
   id?: string; // Unikt ID som sätts när objektet skapas från en mall
   originalOrganisationsnummer?: string; // Identiteten som utkastets innehåll tillhör
   exampleDraft?: boolean; // Exempeldata får inte förväxlas med riktiga företagsuppgifter

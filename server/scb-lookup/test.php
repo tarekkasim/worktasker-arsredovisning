@@ -125,3 +125,19 @@ foreach (['risbs','risab','raibs','raiab'] as $entry) {
     check($extract(str_replace('k2-all/ab/','k3-all/ab/',$modern))===null);
 }
 echo "K2 2024 entry point regression passed\n";
+
+require_once __DIR__.'/company-lib.php';
+$companyRecord=$record;
+$companyRecord['verksamhetsbeskrivning']=['beskrivning'=>"IT-konsultverksamhet.\nUtbildning.",'fel'=>null];
+$companyRecord['organisationsform']=['klartext'=>'Aktiebolag'];
+$companyRecord['organisationsdatum']=['registreringsdatum'=>'2020-01-02'];
+$companyRecord['naringsgrenOrganisation']=['sni'=>[['kod'=>'62020','klartext'=>'IT-konsultverksamhet']]];
+$company=wt_bv_company_parse(['organisationer'=>[$companyRecord]],$org);
+check($company!==null && $company['activity']==="IT-konsultverksamhet.\nUtbildning." && $company['registered']==='2020-01-02');
+check(wt_bv_company_parse(['organisationer'=>[$companyRecord]],'5560000019')===null);
+check(wt_bv_company_parse(['organisationer'=>[$companyRecord,$companyRecord]],$org)===null);
+$companyRecord['verksamhetsbeskrivning']['beskrivning']='<script>bad</script>';
+check(wt_bv_company_parse(['organisationer'=>[$companyRecord]],$org)['activity']===null);
+$companyRecord['verksamhetsbeskrivning']=['beskrivning'=>'Felaktig aktivitet','fel'=>['typ'=>'error']];
+check(wt_bv_company_parse(['organisationer'=>[$companyRecord]],$org)['activity']===null);
+echo "Unified company parser validation passed\n";

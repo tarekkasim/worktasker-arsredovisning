@@ -441,6 +441,7 @@ describe("Manual report with no business activity", () => {
 
 describe("SCB company lookup", () => {
   it("uses only the selected organization number and fills the company name", () => {
+    cy.intercept("POST", "/betalning-preview/scb-lookup/company.php", {statusCode:503,body:{}});
     cy.intercept("POST", "/betalning-preview/scb-lookup/", req => {
       expect(req.body).to.deep.equal({orgnr:"5560000001"});
       req.reply({statusCode:200, body:{namn:"SCB Syntetisk Testkund AB"}});
@@ -449,7 +450,7 @@ describe("SCB company lookup", () => {
     cy.contains("button","Skapa årsredovisning",{timeout:30000}).click();
     cy.contains("button","Fyll i själv").click();
     cy.get('[data-testid="new-arsredovisning-modal-orgnr"] input, input[data-testid="new-arsredovisning-modal-orgnr"]').first().type("556000-0001");
-    cy.contains(".modal.show button","Hämta företagsnamn från SCB").should("be.enabled").click();
+    cy.contains(".modal.show button","Hämta företagsuppgifter").should("be.enabled").click();
     cy.wait("@scbLookup");
     cy.contains("Företagsnamn hämtat från SCB").should("be.visible");
     cy.contains("SCB Syntetisk Testkund AB").should("be.visible");
@@ -462,6 +463,7 @@ describe("SCB company lookup", () => {
 describe("SCB lookup in existing company information", () => {
   it("validates the organization number, preserves existing names until approved, and handles lookup failure", () => {
     let code = 200;
+    cy.intercept("POST", "/betalning-preview/scb-lookup/company.php", {statusCode:503,body:{}});
     cy.intercept("POST", "/betalning-preview/scb-lookup/", req => {
       expect(req.body).to.deep.equal({orgnr:"5560000001"});
       req.reply({statusCode:code, body:code === 200 ? {namn:"SCB Syntetisk Testkund AB"} : {}});
@@ -719,5 +721,51 @@ describe("Company identity and example isolation", () => {
     cy.contains("button","Nästa").click();
     cy.contains("Organisationsnumret har ändrats från det som utkastet tillhör").should("be.visible");
     cy.contains("button","Nästa").should("be.disabled");
+  });
+});
+
+describe("Unified Bolagsverket company lookup", () => {
+  it("uses one lookup for company, report history and a reviewable activity suggestion", () => {
+    cy.intercept("POST","/betalning-preview/scb-lookup/company.php", req => {
+      expect(req.body).to.deep.equal({orgnr:"5560000001"});
+      req.reply({body:{orgnr:"5560000001",source:"bolagsverket",name:"Syntetisk BV AB",
+        activity:"IT-konsultverksamhet.",form:"Aktiebolag",
+        documents:[{id:"synthetic",periodEnd:"2024-12-31",registered:"2025-04-04",format:"application/zip"}]}});
+    }).as("company");
+    cy.visit("/betalning-preview/");
+    cy.contains("button","Skapa årsredovisning",{timeout:30000}).click();
+    cy.contains("button","Fyll i själv").click();
+    cy.get('[data-testid="new-arsredovisning-modal-orgnr"] input, input[data-testid="new-arsredovisning-modal-orgnr"]').first().type("556000-0001");
+    cy.contains(".modal.show button","Hämta företagsuppgifter").click();
+    cy.wait("@company");
+    cy.contains("1 digitala årsredovisningar hittades").should("be.visible");
+    cy.contains(".modal.show button",/^Skapa$/).click();
+    cy.get("#foretagsnamn").should("have.value","Syntetisk BV AB");
+    cy.get('[data-testid="bv-history"]').should("contain","2024-12-31");
+    cy.contains("a", /^Förvaltningsberättelse$/).click();
+    cy.get('[data-testid="bv-activity-suggestion"]').then(el=>{
+      if(!el.is(":visible")) cy.contains("button","Verksamheten").click();
+    });
+    cy.contains("button","Använd verksamhetsbeskrivningen").click();
+    cy.get("textarea").first().should("have.value","IT-konsultverksamhet.");
+    cy.contains("button","Använd verksamhetsbeskrivningen").should("not.exist");
+  });
+});
+
+describe("Partial Bolagsverket coverage", () => {
+  it("preserves filings when the organisation lookup needs SCB fallback", () => {
+    cy.intercept("POST","/betalning-preview/scb-lookup/company.php",{body:{orgnr:"5560000001",source:"bolagsverket",name:null,documents:[{id:"synthetic",periodEnd:"2024-12-31",registered:"2025-04-04",format:"application/zip"}]}}).as("partialCompany");
+    cy.intercept("POST","/betalning-preview/scb-lookup/",{body:{namn:"SCB Reserv AB"}}).as("fallbackCompany");
+    cy.visit("/betalning-preview/");
+    cy.contains("button","Skapa årsredovisning",{timeout:30000}).click();
+    cy.contains("button","Fyll i själv").click();
+    cy.get('[data-testid="new-arsredovisning-modal-orgnr"] input, input[data-testid="new-arsredovisning-modal-orgnr"]').first().type("556000-0001");
+    cy.contains(".modal.show button","Hämta företagsuppgifter").click();
+    cy.wait("@partialCompany");
+    cy.wait("@fallbackCompany");
+    cy.contains("1 digitala årsredovisningar hittades").should("be.visible");
+    cy.contains(".modal.show button",/^Skapa$/).click();
+    cy.get("#foretagsnamn").should("have.value","SCB Reserv AB");
+    cy.get('[data-testid="bv-history"]').should("contain","2024-12-31");
   });
 });
