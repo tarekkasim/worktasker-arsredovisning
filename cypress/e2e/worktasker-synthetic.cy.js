@@ -449,7 +449,7 @@ describe("SCB company lookup", () => {
     cy.contains("button","Skapa årsredovisning",{timeout:30000}).click();
     cy.contains("button","Fyll i själv").click();
     cy.get('[data-testid="new-arsredovisning-modal-orgnr"] input, input[data-testid="new-arsredovisning-modal-orgnr"]').first().type("556000-0001");
-    cy.contains("button","Hämta företagsnamn från SCB").should("be.enabled").click();
+    cy.contains(".modal.show button","Hämta företagsnamn från SCB").should("be.enabled").click();
     cy.wait("@scbLookup");
     cy.contains("Företagsnamn hämtat från SCB").should("be.visible");
     cy.contains("SCB Syntetisk Testkund AB").should("be.visible");
@@ -486,7 +486,7 @@ describe("SCB lookup in existing company information", () => {
     cy.get('[data-testid="edit-scb-lookup"]').click();
     cy.wait("@editScbLookup");
     cy.get("#foretagsnamn").should("have.value","SCB Syntetisk Testkund AB");
-    code = 404;
+    cy.then(() => { code = 404; });
     cy.get('[data-testid="edit-scb-lookup"]').click();
     cy.wait("@editScbLookup");
     cy.contains("Företaget hittades inte hos SCB").should("be.visible");
