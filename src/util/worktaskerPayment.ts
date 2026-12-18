@@ -86,12 +86,12 @@ function writeOrder(hash: string, value: PaymentRecord): void {
   localStorage.setItem(STORAGE_PREFIX + workTaskerPaymentMode() + ":" + hash, JSON.stringify(value));
 }
 
-function paymentDialog(message: string, action: string, code = false): Promise<string> {
+function paymentDialog(message: string, action: string, code = false, legal = false): Promise<string> {
   return new Promise((resolve) => {
     const dialog = document.createElement("dialog");
     dialog.style.cssText = "width:min(420px,92vw);border:0;border-radius:14px;padding:24px;box-shadow:0 10px 60px #0004";
     const title = document.createElement("h4");
-    title.textContent = "WorkTasker · Betaltest";
+    title.textContent = workTaskerPaymentMode() === "test" ? "WorkTasker · Betaltest" : "WorkTasker · Betalning";
     dialog.setAttribute("aria-label", title.textContent);
     const description = document.createElement("p");
     description.textContent = message;
@@ -120,7 +120,23 @@ function paymentDialog(message: string, action: string, code = false): Promise<s
       cancel.onclick = () => dialog.close();
       form.append(cancel);
     }
-    dialog.append(title, description, form);
+    dialog.append(title, description);
+    if (legal) {
+      const links = document.createElement("p");
+      links.append("Före köp: läs ");
+      for (const [url, label] of [["./assets/kopvillkor.html", "köpvillkoren"], ["./assets/integritetspolicy.html", "integritetspolicyn"]]) {
+        const link = document.createElement("a");
+        link.href = url;
+        link.target = "_blank";
+        link.rel = "noopener";
+        link.textContent = label;
+        if (links.childNodes.length > 1) links.append(" och ");
+        links.append(link);
+      }
+      links.append(". Köpet avser ett företag.");
+      dialog.append(links);
+    }
+    dialog.append(form);
     document.body.append(dialog);
     dialog.onclose = () => {
       const answer = dialog.returnValue === "ok" ? (code ? field.value.trim() : "ok") : "";
@@ -243,7 +259,7 @@ export async function ensureWorkTaskerExport(
       window.alert(status.status === "revoked" ? "Betalningen har återkallats. Kontakta WorkTasker." : "Betalningen tillhör en annan miljö.");
       return false;
     }
-    if (workTaskerPaymentMode() === "test" ? await paymentDialog("Öppna Stripes testkassa för 1 248,75 kr inklusive moms. Inga riktiga pengar dras.", "Öppna testkassan") : window.confirm("Färdigställ årsredovisningen för 999 kr exkl. moms (1 248,75 kr inkl. moms). Vill du öppna Stripes säkra betalkassa?")) {
+    if (workTaskerPaymentMode() === "test" ? await paymentDialog("Öppna Stripes testkassa för 1 248,75 kr inklusive moms. Inga riktiga pengar dras.", "Öppna testkassan", false, true) : await paymentDialog("Färdigställ årsredovisningen för 999 kr exkl. moms (1 248,75 kr inkl. moms). Vill du öppna Stripes säkra betalkassa?", "Öppna betalkassan", false, true)) {
       await startWorkTaskerPayment(report);
     }
   } catch (error) {
