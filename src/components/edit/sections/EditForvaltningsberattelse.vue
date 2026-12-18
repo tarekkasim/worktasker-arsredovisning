@@ -62,6 +62,10 @@ const activitySuggestion = computed(() => {
 });
 const activityRow = computed(() => belopprader.value.find(row =>
   row.taxonomyItemName === "se-gen-base:AllmantVerksamheten" && isBeloppradString(row)));
+const canApplyActivity = computed(() => {
+  const row=activityRow.value;
+  return !!row && isBeloppradString(row) && !row.text?.trim();
+});
 function useActivitySuggestion() {
   const row=activityRow.value;
   if (row && isBeloppradString(row) && !row.text?.trim() && activitySuggestion.value)
@@ -115,7 +119,7 @@ function calculateDispositionTotals() {
           <strong>Förslag från Bolagsverket</strong>
           <p class="mt-2 mb-2" style="white-space: pre-wrap">{{ activitySuggestion }}</p>
           <p class="small">Detta är registrerad verksamhet. Kontrollera vad företaget faktiskt gjorde under räkenskapsåret och komplettera med bolagets säte.</p>
-          <button v-if="activityRow && !('text' in activityRow && activityRow.text?.trim())" type="button" class="btn btn-outline-primary" @click="useActivitySuggestion">Använd verksamhetsbeskrivningen</button>
+          <button v-if="canApplyActivity" type="button" class="btn btn-outline-primary" @click="useActivitySuggestion">Använd verksamhetsbeskrivningen</button>
           <p v-else class="small mb-0">Befintlig text ändras inte automatiskt.</p>
         </div>
         <div v-if="group.xmlName === 'se-gen-base:Resultatdisposition'" class="mb-3">
