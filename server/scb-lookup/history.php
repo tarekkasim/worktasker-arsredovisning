@@ -51,10 +51,10 @@ try {
     [$status,$archive]=wt_bv_document_download($environment,$token,$id);
     if ($status!==200) wt_bv_reply($status,['error'=>$status===429?'rate':($status===404?'not_found':'unavailable')]);
     if ($action==='compare') {
-        $values=wt_bv_comparison_zip($archive,$private,$org,$start,$end,$currency);
-        if ($values===null) wt_bv_reply(422,['error'=>'unsupported_document']);
+        $data=wt_bv_comparison_zip($archive,$private,$org,$start,$end,$currency,true);
+        if ($data===null) wt_bv_reply(422,['error'=>'unsupported_document']);
         wt_bv_reply(200,['orgnr'=>$org,'start'=>$start,'end'=>$end,'currency'=>$currency,
-            'documentId'=>$id,'registered'=>$selected['registered'],'values'=>(object)$values]);
+            'documentId'=>$id,'registered'=>$selected['registered'],'values'=>(object)$data['values'],'checks'=>(object)$data['checks'],'texts'=>(object)$data['texts']]);
     }
     header('Content-Type: application/zip');
     header('Content-Disposition: attachment; filename="arsredovisning-'.$org.'-'.$selected['periodEnd'].'.zip"');

@@ -5,6 +5,8 @@ require_once __DIR__.'/history-lib.php';
 const WT_BV_XBRLI='http://www.xbrl.org/2003/instance';
 const WT_BV_IX=['http://www.xbrl.org/2008/inlineXBRL','http://www.xbrl.org/2013/inlineXBRL'];
 const WT_BV_METRICS=['Nettoomsattning','ResultatEfterFinansiellaPoster','Soliditet'];
+const WT_BV_CHECKS=['Tillgangar','EgetKapital','EgetKapitalSkulder','AretsResultat'];
+const WT_BV_TEXTS=['AllmantVerksamheten','RedovisningsVarderingsprinciper'];
 
 // Exact decimal normalization; no float rounding, guessing or arithmetic on
 // untrusted markup. Only the transformations explicitly understood here.
@@ -57,9 +59,36 @@ function wt_bv_comp_single(DOMXPath $x,string $query,DOMElement $node): ?DOMElem
     return $items!==false && $items->length===1 && $items->item(0) instanceof DOMElement?$items->item(0):null;
 }
 
+// Read only supported plain narrative markup. Never import HTML, links,
+// continuation chains, hidden/excluded text, transforms or embedded objects.
+function wt_bv_narrative_text(DOMElement $fact): ?string {
+    if ($fact->hasAttribute('continuedAt')||$fact->hasAttribute('target')||
+        $fact->hasAttribute('format')||$fact->getAttributeNS('http://www.w3.org/2001/XMLSchema-instance','nil')==='true'||
+        $fact->getAttributeNS('http://www.w3.org/2001/XMLSchema-instance','nil')==='1') return null;
+    $read=static function(DOMNode $node,int $depth=0) use (&$read): ?string {
+        if ($depth>16) return null;
+        if ($node instanceof DOMText) return $node->nodeValue;
+        if (!$node instanceof DOMElement) return null;
+        if ($depth>0 && ($node->namespaceURI!=='http://www.w3.org/1999/xhtml'||
+            !in_array($node->localName,['p','div','span','br','strong','b','em','i','ul','ol','li'],true))) return null;
+        $out='';
+        foreach($node->childNodes as $child) {
+            $part=$read($child,$depth+1);
+            if ($part===null||strlen($out)+strlen($part)>20000) return null;
+            $out.=$part;
+        }
+        if ($depth>0&&in_array($node->localName,['p','div','br','li'],true)) $out.="\n";
+        return $out;
+    };
+    $text=$read($fact);
+    if ($text===null||!preg_match('//u',$text)||preg_match('/[<>\x00-\x08\x0b\x0c\x0e-\x1f\x7f]/',$text)) return null;
+    $text=trim(str_replace(["\r\n","\r"],"\n",$text));
+    return $text===''||strlen($text)>12000?null:$text;
+}
+
 // The selected filing must be K2, for exactly the requested legal entity and
 // reporting period. Unit, QName namespaces and context are checked, not prefixes.
-function wt_bv_comparison_xml(string $xml,string $org,string $start,string $end,string $currency): ?array {
+function wt_bv_comparison_xml(string $xml,string $org,string $start,string $end,string $currency,bool $reuse=false): ?array {
     if (!class_exists('DOMDocument') || strlen($xml)>4000000 || str_contains($xml,"\0") ||
         stripos($xml,'<!DOCTYPE')!==false || stripos($xml,'<!ENTITY')!==false ||
         !wt_bv_date($start)||!wt_bv_date($end)||$start>$end||!in_array($currency,['SEK','EUR'],true)) return null;
@@ -109,13 +138,13 @@ function wt_bv_comparison_xml(string $xml,string $org,string $start,string $end,
             if ($measure===null || $x->query('./*',$unit)->length!==1) continue;
             $units[$id]=wt_bv_comparison_qname($measure,trim($measure->textContent));
         }
-        $values=[];$invalid=[];
+        $values=[];$invalid=[];$texts=[];$invalidTexts=[];
         foreach ($x->query('//*[local-name()="nonFraction"]') as $fact) {
             if (!$fact instanceof DOMElement||!in_array($fact->namespaceURI,WT_BV_IX,true)) continue;
             $q=wt_bv_comparison_qname($fact,$fact->getAttribute('name'));
-            if ($q===null||$q[0]!==$conceptNamespace||!in_array($q[1],WT_BV_METRICS,true)) continue;
+            if ($q===null||$q[0]!==$conceptNamespace||!in_array($q[1],$reuse?array_merge(WT_BV_METRICS,WT_BV_CHECKS):WT_BV_METRICS,true)) continue;
             $metric=$q[1];$percent=$metric==='Soliditet';
-            if (($contexts[$fact->getAttribute('contextRef')]??null)!==($percent?'instant':'duration')) continue;
+            if (($contexts[$fact->getAttribute('contextRef')]??null)!==(($percent||in_array($metric,['Tillgangar','EgetKapital','EgetKapitalSkulder'],true))?'instant':'duration')) continue;
             $unit=$units[$fact->getAttribute('unitRef')]??null;
             $expected=$percent?[WT_BV_XBRLI,'pure']:['http://www.xbrl.org/2003/iso4217',$currency];
             $value=$unit===$expected?wt_bv_comparison_number($fact,$percent):null;
@@ -124,13 +153,26 @@ function wt_bv_comparison_xml(string $xml,string $org,string $start,string $end,
             if ($value===null || (isset($values[$metric])&&$values[$metric]!==$value)) {$invalid[$metric]=true;continue;}
             $values[$metric]=$value;
         }
-        return array_diff_key($values,$invalid);
+        $values=array_diff_key($values,$invalid);
+        if (!$reuse) return $values;
+        foreach ($x->query('//*[local-name()="nonNumeric"]') as $fact) {
+            if (!$fact instanceof DOMElement||!in_array($fact->namespaceURI,WT_BV_IX,true)) continue;
+            $q=wt_bv_comparison_qname($fact,$fact->getAttribute('name'));
+            if ($q===null||$q[0]!==$conceptNamespace||!in_array($q[1],WT_BV_TEXTS,true)||
+                ($contexts[$fact->getAttribute('contextRef')]??null)!=='duration') continue;
+            $key=$q[1];$value=wt_bv_narrative_text($fact);
+            if ($value===null||(isset($texts[$key])&&$texts[$key]!==$value)) {$invalidTexts[$key]=true;continue;}
+            $texts[$key]=$value;
+        }
+        return ['values'=>array_intersect_key($values,array_flip(array_merge(WT_BV_METRICS,['Tillgangar']))),
+            'checks'=>array_intersect_key($values,array_flip(WT_BV_CHECKS)),
+            'texts'=>array_diff_key($texts,$invalidTexts)];
     } finally {libxml_clear_errors();libxml_use_internal_errors($old);}
 }
 
 // ZIP is read in a private bounded temporary file; no extraction to disk,
 // no external XML resources or rendering and no filename supplied by a caller.
-function wt_bv_comparison_zip(string $raw,string $private,string $org,string $start,string $end,string $currency): ?array {
+function wt_bv_comparison_zip(string $raw,string $private,string $org,string $start,string $end,string $currency,bool $reuse=false): ?array {
     if (!class_exists('ZipArchive') || strlen($raw)>16*1024*1024) return null;
     $old=umask(0077);
     try {$tmp=tempnam($private,'wt-bv-compare-');}
@@ -152,7 +194,7 @@ function wt_bv_comparison_zip(string $raw,string $private,string $org,string $st
             }
             if ($selected===null) return null;
             $xml=$zip->getFromIndex($selected,4000000);
-            return is_string($xml)?wt_bv_comparison_xml($xml,$org,$start,$end,$currency):null;
+            return is_string($xml)?wt_bv_comparison_xml($xml,$org,$start,$end,$currency,$reuse):null;
         } finally {$zip->close();}
     } finally {unlink($tmp);}
 }

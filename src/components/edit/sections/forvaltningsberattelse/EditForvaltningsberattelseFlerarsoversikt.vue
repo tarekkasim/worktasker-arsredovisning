@@ -5,7 +5,7 @@
  */
 
 import BolagsverketComparison from "@/components/edit/sections/forvaltningsberattelse/BolagsverketComparison.vue";
-import { createBelopprad } from "@/model/arsredovisning/Belopprad.ts";
+import { type Belopprad, createBelopprad } from "@/model/arsredovisning/Belopprad.ts";
 import EditBelopprad from "@/components/edit/blocks/EditBelopprad.vue";
 import { TaxonomyManager } from "@/util/TaxonomyManager.ts";
 import type { Arsredovisning } from "@/model/arsredovisning/Arsredovisning.ts";
@@ -16,6 +16,7 @@ import type { TaxonomyItem } from "@/model/taxonomy/TaxonomyItem.ts";
 import { BeloppFormat } from "@/model/arsredovisning/BeloppFormat.ts";
 
 const props = defineProps<{
+  activityRow?: Belopprad;
   /** TaxonomyManager för att hantera taxonomiobjekt i flerårsöversikten. */
   taxonomyManager: TaxonomyManager;
 
@@ -47,7 +48,7 @@ const belopprader = prepopulateSection();
     Beloppen nedan ska skrivas in i <strong>hela kronor</strong>.
   </div>
 
-  <BolagsverketComparison :report="arsredovisning" :rows="belopprader" />
+  <BolagsverketComparison :report="arsredovisning" :rows="belopprader" :activity-row="activityRow" />
 
   <hr />
 

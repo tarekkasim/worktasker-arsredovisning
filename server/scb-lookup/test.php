@@ -141,3 +141,32 @@ check(wt_bv_company_parse(['organisationer'=>[$companyRecord]],$org)['activity']
 $companyRecord['verksamhetsbeskrivning']=['beskrivning'=>'Felaktig aktivitet','fel'=>['typ'=>'error']];
 check(wt_bv_company_parse(['organisationer'=>[$companyRecord]],$org)['activity']===null);
 echo "Unified company parser validation passed\n";
+
+$reuseFixture=str_replace('</html>','
+ <ix:nonNumeric name="base:AllmantVerksamheten" contextRef="p"><p>Bolaget bedriver konsultverksamhet.</p><p>Bolaget har sitt säte i Uppsala.</p></ix:nonNumeric>
+ <ix:nonNumeric name="base:RedovisningsVarderingsprinciper" contextRef="p">K2 enligt tillämpliga regler.</ix:nonNumeric>
+ <ix:nonFraction name="base:Tillgangar" contextRef="b" unitRef="kr" decimals="0">100000</ix:nonFraction>
+ <ix:nonFraction name="base:EgetKapital" contextRef="b" unitRef="kr" decimals="0">30000</ix:nonFraction>
+ <ix:nonFraction name="base:EgetKapitalSkulder" contextRef="b" unitRef="kr" decimals="0">100000</ix:nonFraction>
+ <ix:nonFraction name="base:AretsResultat" contextRef="p" unitRef="kr" decimals="0">20000</ix:nonFraction>
+ </html>',$fixture);
+$reuse=static fn($xml,$org='5560000001',$start='2024-01-01',$end='2024-12-31',$currency='SEK')=>wt_bv_comparison_xml($xml,$org,$start,$end,$currency,true);
+$reused=$reuse($reuseFixture);
+check($reused!==null&&$reused['texts']['AllmantVerksamheten']==="Bolaget bedriver konsultverksamhet.\nBolaget har sitt säte i Uppsala.");
+check($reused['texts']['RedovisningsVarderingsprinciper']==='K2 enligt tillämpliga regler.');
+check($reused['checks']===['Tillgangar'=>'100000','EgetKapital'=>'30000','EgetKapitalSkulder'=>'100000','AretsResultat'=>'20000']);
+check($reused['values']['Tillgangar']==='100000');
+check($reuse($reuseFixture,'5560000019')===null);
+check($reuse($reuseFixture,'5560000001','2024-02-01')===null);
+check($reuse($reuseFixture,'5560000001','2024-01-01','2024-12-31','EUR')['checks']===[]);
+$badText=str_replace('<p>Bolaget bedriver konsultverksamhet.</p>','<script>bad</script>',$reuseFixture);
+check(!isset($reuse($badText)['texts']['AllmantVerksamheten']));
+$badContext=str_replace('name="base:AllmantVerksamheten" contextRef="p"','name="base:AllmantVerksamheten" contextRef="group"',$reuseFixture);
+check(!isset($reuse($badContext)['texts']['AllmantVerksamheten']));
+$continued=str_replace('name="base:AllmantVerksamheten" contextRef="p"','name="base:AllmantVerksamheten" contextRef="p" continuedAt="c"',$reuseFixture);
+check(!isset($reuse($continued)['texts']['AllmantVerksamheten']));
+$conflicting=str_replace('</html>','<ix:nonNumeric name="base:AllmantVerksamheten" contextRef="p">Annan text</ix:nonNumeric></html>',$reuseFixture);
+check(!isset($reuse($conflicting)['texts']['AllmantVerksamheten']));
+$modern=str_replace(['gaap/k2/risbs/2017-09-30/se-k2-risbs-2017-09-30.xsd','gen-base/2017-09-30'],['gaap/k2-all/ab/risbs/2024-09-12/se-k2-ab-risbs-2024-09-12.xsd','gen-base/2021-10-31'],$reuseFixture);
+check($reuse($modern)===$reused);
+echo "Historical narrative, balance checks and K2 reuse safety passed\n";
