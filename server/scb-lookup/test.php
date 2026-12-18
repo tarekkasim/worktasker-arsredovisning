@@ -23,3 +23,31 @@ try {
     check(wt_scb_limit($file,'test',1061.0));
 } finally { unlink($file); }
 echo "SCB validation and throttling passed\n";
+
+require __DIR__.'/bolagsverket.php';
+check(wt_bv_endpoints('test')['token']==='https://portal-accept2.api.bolagsverket.se/oauth2/token');
+check(wt_bv_endpoints('live')['org']==='https://gw.api.bolagsverket.se/vardefulla-datamangder/v1/organisationer');
+check(wt_bv_endpoints('invalid')===null);
+$org='5560000001';
+$record=['organisationsidentitet'=>['identitetsbeteckning'=>$org],
+  'organisationsnamn'=>['organisationsnamnLista'=>[
+    ['namn'=>'Exempel Företagsnamn AB','organisationsnamntyp'=>['kod'=>'FORETAGSNAMN']],
+    ['namn'=>'Särskilt namn','organisationsnamntyp'=>['kod'=>'SARSKILT_FORETAGSNAMN']]
+  ]]];
+check(wt_bv_name(['organisationer'=>[$record]],$org)==='Exempel Företagsnamn AB');
+check(wt_bv_name(['organisationer'=>[$record]],'5560000019')===null);
+check(wt_bv_name(['organisationer'=>[]],$org)===null);
+check(wt_bv_name(['organisationer'=>[$record, array_replace_recursive($record,['organisationsnamn'=>['organisationsnamnLista'=>[['namn'=>'Fel AB']]]])]],$org)===null);
+$dir=sys_get_temp_dir().'/wt-bv-'.bin2hex(random_bytes(8));
+mkdir($dir,0700);
+try {
+  $path=$dir.'/.worktasker-bolagsverket-test.json';
+  check(wt_bv_credentials($dir,'test')===null);
+  file_put_contents($path,'{"client_id":"synthetic-id","client_secret":"synthetic-secret"}');
+  chmod($path,0600);
+  check(wt_bv_credentials($dir,'test')===['client_id'=>'synthetic-id','client_secret'=>'synthetic-secret']);
+  check(wt_bv_credentials($dir,'live')===null);
+  chmod($path,0644); clearstatcache(true,$path);
+  check(wt_bv_credentials($dir,'test')===null);
+} finally { if (is_file($path)) unlink($path); rmdir($dir); }
+echo "Bolagsverket adapter offline validation passed\n";
