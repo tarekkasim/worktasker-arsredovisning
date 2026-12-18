@@ -76,10 +76,13 @@ function wt_bv_comparison_xml(string $xml,string $org,string $start,string $end,
             if (preg_match('~^https?://xbrl\.taxonomier\.se/se/fr/gaap/k2/(risbs|risab|raibs|raiab|full|rcoa)/(2017-09-30|2021-10-31)/se-k2-\1-\2\.xsd$~D',$href,$m)) {
                 if ($version!==null && $version!==$m[2]) return null;
                 $version=$m[2];
+            } elseif (preg_match('~^https?://xbrl\.taxonomier\.se/se/fr/gaap/k2-all/ab/(risbs|risab|raibs|raiab)/2024-09-12/se-k2-ab-\1-2024-09-12\.xsd$~D',$href)) {
+                if ($version!==null && $version!=='2024-09-12') return null;
+                $version='2024-09-12';
             } elseif (!preg_match('~^https?://xbrl\.taxonomier\.se/se/fr/misc/race/(2017-09-30|2021-10-31)/se-misc-race-\1\.xsd$~D',$href)) return null;
         }
         if ($version===null) return null;
-        $conceptNamespace='http://www.taxonomier.se/se/fr/gen-base/'.$version;
+        $conceptNamespace='http://www.taxonomier.se/se/fr/gen-base/'.($version==='2024-09-12'?'2021-10-31':$version);
         $contexts=[];$seen=[];
         foreach ($x->query('//xbrli:context') as $context) {
             $id=$context->getAttribute('id');
