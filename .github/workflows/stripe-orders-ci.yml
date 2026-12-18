@@ -28,7 +28,7 @@ jobs:
       - uses: shivammathur/setup-php@v2
         with:
           php-version: '8.4'
-          extensions: pdo_sqlite, curl
+          extensions: pdo_sqlite, curl, dom, zip
       - run: |
           php -l server/stripe-orders/index.php
           php -l server/stripe-orders/lib.php
@@ -39,6 +39,8 @@ jobs:
           php server/stripe-test/test.php
           php -l server/scb-lookup/index.php
           php -l server/scb-lookup/lib.php
+          php -l server/scb-lookup/comparison-lib.php
+          php -l server/scb-lookup/history.php
           php server/scb-lookup/test.php
       - name: Offline signing integrity tests (synthetic only)
         run: |

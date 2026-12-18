@@ -7,6 +7,7 @@
 import { type Arsredovisning } from "@/model/arsredovisning/Arsredovisning.ts";
 import { REDOVISNINGSVALUTOR } from "@/data/redovisningsvalutor.ts";
 import { AVGIVANDE_TYPER } from "@/data/avgivande.ts";
+import BolagsverketHistory from "@/components/edit/sections/BolagsverketHistory.vue";
 import CommonFileInput from "@/components/common/CommonFileInput.vue";
 import CommonDeleteButton from "@/components/common/CommonDeleteButton.vue";
 import CommonAccordion from "@/components/common/CommonAccordion.vue";
@@ -138,6 +139,7 @@ function onLogoFilePicked(file: File) {
         </button>
       </div>
 
+      <BolagsverketHistory :orgnr="arsredovisning.foretagsinformation.organisationsnummer" :valid="orgnrValidationStatus === 'ok'" />
       <hr />
 
       <div class="input-section" data-testid="edit-grunduppgifter-logotyp">

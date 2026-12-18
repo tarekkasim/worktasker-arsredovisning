@@ -4,6 +4,7 @@
  * Visar en tabell med nyckeltal för nuvarande och tidigare räkenskapsår.
  */
 
+import BolagsverketComparison from "@/components/edit/sections/forvaltningsberattelse/BolagsverketComparison.vue";
 import { createBelopprad } from "@/model/arsredovisning/Belopprad.ts";
 import EditBelopprad from "@/components/edit/blocks/EditBelopprad.vue";
 import { TaxonomyManager } from "@/util/TaxonomyManager.ts";
@@ -45,6 +46,8 @@ const belopprader = prepopulateSection();
   <div class="top-explainer">
     Beloppen nedan ska skrivas in i <strong>hela kronor</strong>.
   </div>
+
+  <BolagsverketComparison :report="arsredovisning" :rows="belopprader" />
 
   <hr />
 
