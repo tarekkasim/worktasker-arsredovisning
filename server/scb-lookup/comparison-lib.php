@@ -172,7 +172,7 @@ function wt_bv_comparison_xml(string $xml,string $org,string $start,string $end,
 
 // ZIP is read in a private bounded temporary file; no extraction to disk,
 // no external XML resources or rendering and no filename supplied by a caller.
-function wt_bv_comparison_zip(string $raw,string $private,string $org,string $start,string $end,string $currency): ?array {
+function wt_bv_comparison_zip(string $raw,string $private,string $org,string $start,string $end,string $currency,bool $reuse=false): ?array {
     if (!class_exists('ZipArchive') || strlen($raw)>16*1024*1024) return null;
     $old=umask(0077);
     try {$tmp=tempnam($private,'wt-bv-compare-');}
