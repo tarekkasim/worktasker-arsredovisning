@@ -283,7 +283,7 @@ describe("New customer SIE import through paid export", () => {
     cy.contains("button", "Färdigställ inför årsstämma").click();
     cy.contains("Kontrollera årets skatt").should("be.visible");
     cy.contains("button", "Nästa").click();
-    cy.contains("Ersätt malltexten", {timeout: 30000}).should("be.visible");
+    cy.contains("Fyll i företagets verkliga verksamhet och säte", {timeout: 30000}).should("be.visible");
     cy.contains("button", "Nästa").should("be.disabled");
     cy.get('[aria-label="Close"]').filter(":visible").click();
     cy.contains("button", "Betalning och kvitto").click();
@@ -701,5 +701,23 @@ describe("Bolagsverket reviewed comparison values", () => {
     cy.get(sales).filter(":visible").should("have.value","12345");
     cy.get("@currentSales").then(value=>cy.get(currentSales).filter(":visible").should("have.value",value));
     cy.get("@priorProfit").then(value=>cy.get(profit).filter(":visible").should("have.value",value));
+  });
+});
+
+describe("Company identity and example isolation", () => {
+  it("warns when an example is assigned another company and blocks finalization", () => {
+    cy.visit("/betalning-preview/");
+    cy.contains("button","Visa exempel",{timeout:30000}).click();
+    cy.get('[data-testid="company-identity-warning"]').should("contain","exempelutkast");
+    cy.contains("a",/^Grunduppgifter$/).click();
+    cy.get("#organisationsnummer").then(el => {
+      if (!el.is(":visible")) cy.contains("button","Företagsinformation").click();
+    });
+    cy.get("#organisationsnummer").clear().type("556000-0001");
+    cy.get('[data-testid="company-identity-warning"]').should("contain","Organisationsnumret har ändrats");
+    cy.contains("button","Färdigställ inför årsstämma").click();
+    cy.contains("button","Nästa").click();
+    cy.contains("Organisationsnumret har ändrats från det som utkastet tillhör").should("be.visible");
+    cy.contains("button","Nästa").should("be.disabled");
   });
 });

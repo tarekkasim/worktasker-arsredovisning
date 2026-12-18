@@ -13,6 +13,7 @@ import { starterArsredovisning } from "@/templates/starterArsredovisning.ts";
 import {
   type Arsredovisning,
   createArsredovisningFromTemplate,
+  ensureReportIdentity,
 } from "@/model/arsredovisning/Arsredovisning.ts";
 import { mapSieFileIntoArsredovisning } from "@/util/sieUtils.ts";
 import CommonWizardButtons from "@/components/common/CommonWizardButtons.vue";
@@ -118,6 +119,9 @@ async function handleSieFile(file: File) {
       (message) => sieMessages.value.push(message),
     );
 
+    // Bind the imported balances to the organisation in the source file.
+    ensureReportIdentity(arsredovisning.value);
+
     if (sieMessages.value.length > 0) {
       showMessageModal(
         sieMessages.value.join("\n") +
@@ -160,6 +164,7 @@ function clearSieFileDataFromArsredovisning() {
  */
 function createArsredovisning() {
   busy.value = true;
+  ensureReportIdentity(arsredovisning.value);
   // Lägg till uppgifter i att-åtgärda-listan
   populateTodoList();
 

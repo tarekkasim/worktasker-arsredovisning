@@ -14,12 +14,13 @@ import {
 } from "@/components/common/composables/useGredorStorage.ts";
 import AppFirstLaunchScreen from "@/components/AppFirstLaunchScreen.vue";
 import { emptyArsredovisning } from "@/templates/emptyArsredovisning.ts";
-import { onBeforeUnmount, onMounted, ref, useTemplateRef, watch } from "vue";
+import { computed, onBeforeUnmount, onMounted, ref, useTemplateRef, watch } from "vue";
 import { useHorizontalDrag } from "@/components/common/composables/useHorizontalDrag.ts";
 import ToolsTodoList from "@/components/tools/ToolsTodoList.vue";
 import {
   createArsredovisningFromTemplate,
   upgradeArsredovisningObject,
+  reportIdentityProblem,
 } from "@/model/arsredovisning/Arsredovisning.ts";
 import { useGetIXBRL } from "@/components/common/composables/useGetIXBRL.ts";
 import type { ComponentExposed } from "vue-component-type-helpers";
@@ -45,6 +46,8 @@ const {
 onBeforeUnmount(() => {
   removeArsredovisningStorageChangeListener();
 });
+
+const companyIdentityWarning = computed(() => reportIdentityProblem(arsredovisning.value));
 
 // Huvudinnehåll
 const mainRef = useTemplateRef("main");
@@ -163,6 +166,10 @@ function endTour() {
         </template>
       </AppHeader>
     </template>
+
+    <div v-if="companyIdentityWarning" class="alert alert-warning mx-2 my-2" role="alert" data-testid="company-identity-warning">
+      {{ companyIdentityWarning }}
+    </div>
 
     <div
       ref="main"
