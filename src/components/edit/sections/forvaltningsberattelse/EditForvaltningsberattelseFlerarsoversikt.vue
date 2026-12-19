@@ -17,6 +17,7 @@ import { BeloppFormat } from "@/model/arsredovisning/BeloppFormat.ts";
 
 const props = defineProps<{
   activityRow?: Belopprad;
+  initialFilingId?: string;
   /** TaxonomyManager för att hantera taxonomiobjekt i flerårsöversikten. */
   taxonomyManager: TaxonomyManager;
 
@@ -48,7 +49,7 @@ const belopprader = prepopulateSection();
     Beloppen nedan ska skrivas in i <strong>hela kronor</strong>.
   </div>
 
-  <BolagsverketComparison :report="arsredovisning" :rows="belopprader" :activity-row="activityRow" />
+  <BolagsverketComparison :report="arsredovisning" :rows="belopprader" :activity-row="activityRow" :initial-filing-id="initialFilingId" />
 
   <hr />
 

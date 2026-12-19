@@ -8,7 +8,7 @@ import { isBeloppradComparable } from "@/model/arsredovisning/beloppradtyper/Bas
 
 import { verifiedCompany } from "@/util/companyLookup.ts";
 import { isBeloppradString } from "@/model/arsredovisning/beloppradtyper/BeloppradString.ts";
-const props = defineProps<{report: Arsredovisning;rows: Belopprad[];activityRow?: Belopprad}>();
+const props = defineProps<{report: Arsredovisning;rows: Belopprad[];activityRow?: Belopprad;initialFilingId?:string}>();
 const metrics = [
   { key: "Nettoomsattning", label: "Nettoomsättning", type: "xbrli:monetaryItemType" },
   { key: "ResultatEfterFinansiellaPoster", label: "Resultat efter finansiella poster", type: "xbrli:monetaryItemType" },
@@ -284,6 +284,16 @@ async function request(action:"list"|"compare",match?:{filing:Filing;period:Peri
     if(nonce===revision){busy.value=false;controller=null;}
   }
 }
+// A selection from Grunduppgifter must be revalidated against the live list.
+watch(()=>props.initialFilingId,async id=>{
+  if(!id||!ready.value||!documentId.test(id))return;
+  const snapshot=identity();
+  await request("list",undefined,false,true);
+  if(snapshot!==identity()||!message.value.startsWith("Välj en registrerad rapport"))return;
+  const selected=matches.value.find(m=>m.filing.id===id);
+  if(selected)await request("compare",selected);
+  else message.value="Den valda årsredovisningen matchar inte längre ett jämförelseår. Välj ett annat dokument eller kontrollera datumen.";
+},{immediate:true});
 async function fetchBatch(){
   if(!ready.value||busy.value||batchBusy.value)return;
   const snapshot=identity(), generation=++batchGeneration;

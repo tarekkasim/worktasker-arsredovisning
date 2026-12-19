@@ -31,6 +31,7 @@ const taxonomyManager = await getTaxonomyManager(
 );
 const availableTaxonomyItems = taxonomyManager.getRoot();
 
+const props = defineProps<{ initialFilingId?: string }>();
 // Data
 /** Årsredovisningen som innehåller förvaltningsberättelsen. */
 const arsredovisning = defineModel<Arsredovisning>("arsredovisning", {
@@ -95,11 +96,13 @@ function calculateDispositionTotals() {
       :id="`forvaltningsberattelse-accordion-${group.xmlName}`"
       :key="group.xmlName"
       :title="group.additionalData.displayLabel"
+      :initially-open="!!props.initialFilingId && group.xmlName === 'se-gen-base:Flerarsoversikt'"
     >
       <EditForvaltningsberattelseFlerarsoversikt
         v-if="group.xmlName === 'se-gen-base:Flerarsoversikt'"
         :arsredovisning="arsredovisning"
-        :activity-row="activityRow"
+         :activity-row="activityRow"
+        :initial-filing-id="props.initialFilingId"
         :group-taxonomy-item="
           availableTaxonomyItems.childrenFlat.find(
             (item) => item.xmlName === 'se-gen-base:Flerarsoversikt',

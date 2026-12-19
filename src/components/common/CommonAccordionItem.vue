@@ -9,6 +9,7 @@ defineProps<{
 
   /** Accordion-postens rubrik. */
   title?: string;
+  initiallyOpen?: boolean;
 }>();
 </script>
 
@@ -19,15 +20,15 @@ defineProps<{
         :aria-controls="id"
         :data-bs-target="`#${id}`"
         :data-testid="`accordion-item-${id}`"
-        aria-expanded="true"
-        class="accordion-button collapsed"
+        :aria-expanded="!!initiallyOpen"
+        class="accordion-button" :class="{collapsed: !initiallyOpen}"
         data-bs-toggle="collapse"
         type="button"
       >
         {{ title }}
       </button>
     </div>
-    <div :id="id" class="accordion-collapse collapse">
+    <div :id="id" class="accordion-collapse collapse" :class="{show: initiallyOpen}">
       <div class="accordion-body">
         <slot />
       </div>
