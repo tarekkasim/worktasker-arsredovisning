@@ -33,7 +33,7 @@ export default defineConfig({
           .replaceAll('href="../', 'href="./')
           .replace('src="../wt-arsredovisning.svg"', 'src="./wt-arsredovisning.svg"')
           .replace('"../config.js?wt_price="', '"./config.js?wt_price="')
-          .replace("<title>Priser – WorkTasker Årsredovisning</title>", "<title>WorkTasker Årsredovisning</title>")
+          .replace("<title>Priser – WT Årsredovisning</title>", "<title>WT Årsredovisning – Skapa din årsredovisning</title>")
           .replace("</head>", `<script>
             function forwardReportRoute() {
               if (location.hash.startsWith("#/") && location.hash !== "#/" ||
