@@ -62,7 +62,28 @@ function suggestedPeriod(i: number): Verksamhetsar | null {
   return null;
 }
 
+function isLegacyPlaceholder(period: Verksamhetsar | undefined): boolean {
+  return period?.startdatum === "2000-01-01" && period.slutdatum === "2000-12-31";
+}
+
+function placeholderSuggestion(i: number): Verksamhetsar | null {
+  const periods = arsredovisning.value.verksamhetsarTidigare;
+  if (!isLegacyPlaceholder(periods[i - 1])) return null;
+  const next = i === 1 ? arsredovisning.value.verksamhetsarNuvarande : suggestedPeriod(i - 1);
+  if (!next || isLegacyPlaceholder(next)) return null;
+  const proposal = previousPeriod(next.startdatum);
+  const older = periods[i];
+  if (!proposal || (older && !isLegacyPlaceholder(older) && older.slutdatum >= proposal.startdatum)) return null;
+  return proposal;
+}
+
+function repairPlaceholder(i: number) {
+  const proposal = placeholderSuggestion(i);
+  if (proposal) arsredovisning.value.verksamhetsarTidigare[i - 1] = proposal;
+}
+
 function periodLabel(i: number): string {
+  if (isLegacyPlaceholder(arsredovisning.value.verksamhetsarTidigare[i - 1])) return "datum behöver kontrolleras";
   const period = suggestedPeriod(i);
   if (!period) return "";
   const start = period.startdatum.slice(0, 4), end = period.slutdatum.slice(0, 4);
@@ -346,6 +367,12 @@ function onLogoFilePicked(file: File) {
           <p v-if="i === 1 && !suggestedPeriod(i) && !arsredovisning.verksamhetsarTidigare.length" class="small text-muted mb-0">Ange startdatum för aktuellt räkenskapsår först.</p>
         </div>
         <template v-if="arsredovisning.verksamhetsarTidigare.length > i - 1">
+          <div v-if="isLegacyPlaceholder(arsredovisning.verksamhetsarTidigare[i - 1])" class="alert alert-warning py-2 small" role="status">
+            Tidigare standarddatum (år 2000). Rätta datumen så att rätt jämförelseår visas.
+            <button v-if="placeholderSuggestion(i)" type="button" class="btn btn-sm btn-outline-primary d-block mt-2" :data-testid="`repair-previous-period-${i}`" @click="repairPlaceholder(i)">
+              Använd föreslagna datum: {{ placeholderSuggestion(i)?.startdatum }} – {{ placeholderSuggestion(i)?.slutdatum }}
+            </button>
+          </div>
           <div class="input-section">
             <label :for="`startdatumTidigare${i}`" class="form-label"
               >Från och med:</label
