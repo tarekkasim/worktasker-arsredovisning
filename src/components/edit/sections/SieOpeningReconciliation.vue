@@ -95,7 +95,7 @@ onBeforeUnmount(cancel);
   <section v-if="report.sieOpeningBalance" class="opening-panel border rounded p-3 mb-3" data-testid="sie-opening-reconciliation" aria-label="Avstämning av ingående balanser">
     <h3 class="h6 mb-2">Avstämning av ingående balanser</h3>
     <p class="small mb-2">SIE-filens faktiska ingående balans jämförs med föregående års registrerade årsredovisning. Ingen bokföringsuppgift ändras.</p>
-    <p v-if="!snapshot" class="text-warning-emphasis small mb-0" role="status">Avstämning ej möjlig. SIE-filen saknar verifierbart organisationsnummer, valuta, räkenskapsperioder eller ingående balans (#IB 0), eller innehåller konton som inte kan matchas säkert.</p>
+    <p v-if="!snapshot" class="text-warning-emphasis small mb-0" role="status">Avstämning ej möjlig. SIE-filen saknar verifierbart organisationsnummer, räkenskapsperioder eller ingående balans (#IB 0), eller innehåller en valuta eller konton som inte kan matchas säkert.</p>
     <template v-else>
       <p class="small mb-2">Ingående balans {{snapshot.current.startdatum}} · Föregående år {{snapshot.previous.startdatum}} – {{snapshot.previous.slutdatum}} · {{snapshot.currency}}</p>
       <p v-if="!matching" role="alert" class="text-warning-emphasis small mb-0">Organisationsnummer, räkenskapsår eller valuta skiljer sig från SIE-filen. Kontrollera Grunduppgifter innan avstämning.</p>

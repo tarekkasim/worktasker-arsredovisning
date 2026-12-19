@@ -55,7 +55,8 @@ export function readSieOpeningBalance(text:string):SieOpeningBalance {
     entries.set(parts[2],new Decimal(parts[3]));
   }
   const orgnr=(metadata.get("#ORGNR")?.[1]??"").replace(/["-]/g,"");
-  const currency=metadata.get("#VALUTA")?.[1]?.replace(/^"|"$/g,"");
+  // SIE 4B/4C: an absent #VALUTA means SEK. An explicit invalid currency is not inferred.
+  const currency=metadata.has("#VALUTA")?metadata.get("#VALUTA")?.[1]?.replace(/^"|"$/g,""):"SEK";
   const current=period(metadata.get("#RAR0")),previous=period(metadata.get("#RAR-1"));
   if(badMetadata||!orgPattern.test(orgnr)||!current||!previous||!adjacent(previous,current)||(currency!=="SEK"&&currency!=="EUR"))
     return {status:"unavailable",reason:"metadata"};

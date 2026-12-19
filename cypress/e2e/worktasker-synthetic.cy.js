@@ -222,6 +222,7 @@ describe("New customer SIE import through paid export", () => {
       }
     }).as("syntheticPayment");
 
+    cy.intercept("POST", "/betalning-preview/scb-lookup/history.php", {documents:[]});
     cy.visit("/betalning-preview/", {
       onBeforeLoad(win) {
         win.sessionStorage.setItem("WorkTaskerOrderTestAccess", "synthetic-only");
@@ -864,7 +865,8 @@ describe("SIE opening balances against registered report", () => {
     expect(parsed.status).to.eq("ready");
     expect(parsed.values).to.deep.equal({Tillgangar:"25000",EgetKapital:"25000",EgetKapitalSkulder:"25000"});
     expect(parsed.changedAccounts).to.eq(2);
-    expect(readSieOpeningBalance(sie.replace(/#VALUTA SEK\n/,"")).status).to.eq("unavailable");
+    expect(readSieOpeningBalance(sie.replace(/#VALUTA SEK\n/,"")).currency).to.eq("SEK");
+    expect(readSieOpeningBalance(sie.replace("#VALUTA SEK","#VALUTA USD")).status).to.eq("unavailable");
     expect(readSieOpeningBalance(sie.replace(/#IB 0 .*\n/g,""))).to.deep.equal({status:"unavailable",reason:"no-ib"});
     expect(readSieOpeningBalance(sie+"#IB 0 1930 25000\n")).to.deep.equal({status:"unavailable",reason:"unsupported"});
     expect(readSieOpeningBalance(sie.replace("20241231","20241230")).status).to.eq("unavailable");
