@@ -56,6 +56,13 @@ const identity = ()=>JSON.stringify([props.report.id,org.value,currency.value,pr
 const knownFilings = computed(()=>verifiedCompany(props.report.companyLookup,org.value)?.documents ?? null);
 const matches = computed(()=>filings.value.flatMap(f=>periods.value.map((p,index)=>({filing:f,period:p,index}))
   .filter(x=>eligible(x.period)&&x.period.slutdatum===f.periodEnd)));
+const unmatchedFilings = computed(()=>filings.value.filter(f=>!matches.value.some(m=>m.filing.id===f.id)));
+const expectedPeriods = computed(()=>periods.value.filter(eligible).map(p=>p.slutdatum));
+function listMessage(){
+  if(!filings.value.length)return "Bolagsverket har inte returnerat några digitala årsredovisningar för företaget. Pappersinlämnade rapporter ingår inte i det kostnadsfria API:et. Du kan fortsätta och fylla i uppgifterna själv.";
+  if(!matches.value.length)return "Bolagsverket har returnerat årsredovisningar, men ingen av dem matchar de jämförelseår som du valt. Se övriga tillgängliga rapporter nedan.";
+  return "Välj en registrerad rapport för ett tidigare räkenskapsår.";
+}
 function reset(){
   revision++;batchGeneration++;controller?.abort();controller=null;busy.value=false;message.value="";filings.value=[];preview.value=null;selection.value=[];batchBusy.value=false;batchPreviews.value=[];batchIssues.value=[];batchProgress.value="";
 }
@@ -204,24 +211,28 @@ function applyText(key:TextKey){
   }
 }
 function useKnownFilings(){
-  if(!ready.value||knownFilings.value===null)return false;
+  if(!ready.value||!knownFilings.value?.length)return false;
+  // Reuse the company lookup only for the first successful matching query.
+  // An empty or mismatching snapshot must never prevent a current lookup.
+  if(filings.value.length)return false;
   filings.value=knownFilings.value;
+  if(!matches.value.length)return false;
   preview.value=null;selection.value=[];
-  message.value=matches.value.length?"Välj en registrerad rapport för ett tidigare räkenskapsår.":"Inga registrerade digitala årsredovisningar matchar dina tidigare räkenskapsår.";
+  message.value=listMessage();
   return true;
 }
-async function request(action:"list"|"compare",match?:{filing:Filing;period:Period;index:number},inBatch=false){
+async function request(action:"list"|"compare",match?:{filing:Filing;period:Period;index:number},inBatch=false,refresh=false){
   if(batchBusy.value&&!inBatch)return;
   if(!inBatch){batchPreviews.value=[];batchIssues.value=[];}
   if(!ready.value||busy.value)return;
-  if(action==="list"&&useKnownFilings())return;
+  if(action==="list"&&!refresh&&useKnownFilings())return;
   if(action==="compare"&&(!match||!matches.value.some(x=>x.index===match.index&&x.filing.id===match.filing.id)))return;
   const snapshot=identity(), nonce=++revision;
   const activeController=new AbortController();
   controller=activeController;
   const timeout=window.setTimeout(()=>activeController.abort(),action==="list"?20000:40000);
   busy.value=true;message.value="";preview.value=null;selection.value=[];
-  if(action==="list")filings.value=[];
+  // Keep previously shown documents while refreshing; an unavailable service is not an empty result.
   try {
     const response=await fetch(new URL("scb-lookup/history.php",window.location.href),{
       method:"POST",headers:{"Content-Type":"application/json"},credentials:"same-origin",cache:"no-store",
@@ -237,7 +248,7 @@ async function request(action:"list"|"compare",match?:{filing:Filing;period:Peri
     if(action==="list"){
       if(!Array.isArray(result.documents)||result.documents.length>500||!result.documents.every(validFiling))throw Error("invalid list");
       filings.value=result.documents;
-      message.value=matches.value.length?"Välj en registrerad rapport för ett tidigare räkenskapsår.":"Inga registrerade digitala årsredovisningar matchar dina tidigare räkenskapsår.";
+      message.value=listMessage();
       return;
     }
     if(!match||result.orgnr!==org.value||result.currency!==currency.value||result.start!==match.period.startdatum||
@@ -280,9 +291,9 @@ async function fetchBatch(){
   batchBusy.value=true;batchPreviews.value=[];batchIssues.value=[];
   batchProgress.value="Hämtar dokumentlista…";
   try{
-    await request("list",undefined,true);
+    await request("list",undefined,true,true);
     if(!active())return;
-    if(!filings.value.length){batchIssues.value.push(message.value||"Inga dokument tillgängliga.");return;}
+    if(!filings.value.length||message.value.startsWith("Bolagsverkets dokumenttjänst")||message.value.startsWith("Många förfrågningar")){batchIssues.value.push(message.value||"Inga dokument tillgängliga.");return;}
     const groups=periods.value.map((period,index)=>({period,index,matches:matches.value.filter(m=>m.index===index)}));
     for(const group of groups){
       if(!active())return;
@@ -344,7 +355,7 @@ function apply(){
   <div class="border rounded p-3 my-3" data-testid="bv-comparison">
     <h3 class="h6">Återanvänd tidigare årsredovisning</h3>
     <p class="small">Granska nyckeltal, verksamhetstext och redovisningsprinciper från tidigare registrerade K2-årsredovisningar. Befintliga uppgifter ändras inte.</p>
-    <button class="btn btn-outline-primary" type="button" :disabled="!ready||busy||batchBusy" @click="request('list')">
+    <button class="btn btn-outline-primary" type="button" :disabled="!ready||busy||batchBusy" @click="request('list',undefined,false,filings.length>0)">
       {{ busy?"Hämtar…":"Hämta förslag från Bolagsverket" }}
     </button>
     <button class="btn btn-primary ms-2" type="button" :disabled="!ready||busy||batchBusy" @click="fetchBatch">
@@ -359,6 +370,18 @@ function apply(){
         <button type="button" class="btn btn-sm btn-outline-primary" :disabled="busy||batchBusy" @click="request('compare',match)">Granska nyckeltal</button>
       </li>
     </ul>
+    <section v-if="unmatchedFilings.length" class="border-top mt-3 pt-3" data-testid="bv-other-filings">
+      <h4 class="h6">Övriga tillgängliga årsredovisningar</h4>
+      <p class="small mb-2">Dessa rapporter matchar inte ett valt jämförelseår. De visas som referens och förs inte automatiskt in i fel räkenskapsår.</p>
+      <p v-if="expectedPeriods.length" class="small">Valda jämförelseår slutar: {{ expectedPeriods.join(", ") }}. Om datumen är fel kan du rätta dem under Grunduppgifter.</p>
+      <ul class="list-group list-group-flush">
+        <li v-for="filing in unmatchedFilings" :key="filing.id" class="list-group-item px-0">
+          <strong>Räkenskapsår slutar {{ filing.periodEnd }}</strong>
+          <div class="small text-muted">Registrerad {{ filing.registered }}</div>
+        </li>
+      </ul>
+      <p class="small mt-2 mb-0">Du kan hämta hela dokumentet under Grunduppgifter → Tidigare årsredovisningar och använda det som underlag för manuell inmatning.</p>
+    </section>
     <div v-if="batchPreviews.length||batchIssues.length" class="mt-3" data-testid="bv-batch">
       <h4 class="h6">Historiska nyckeltal per räkenskapsår</h4>
       <p class="small">Högst tre tidigare år i flerårsöversikten. Bara verifierade värden i tomma fält kan föras in. Saknade värden lämnas tomma.</p>
