@@ -986,7 +986,7 @@ describe("Annual report source workspace",()=>{
     offsets.slice(1).forEach(o=>{pdf+=String(o).padStart(10,"0")+" 00000 n \n";});
     pdf+="trailer\n<< /Size 4 /Root 1 0 R >>\nstartxref\n"+xref+"\n%%EOF\n";
     cy.get("#bv-pdf-file").selectFile({contents:Cypress.Buffer.from(pdf),fileName:"exempel.pdf",mimeType:"application/pdf"});
-    cy.get('[data-testid="bv-pdf-reference"]').should("contain","exempel.pdf").and("contain","1 sidor").contains("a","Öppna PDF").should("have.attr","href").and("match",/^blob:/);
+    cy.get('[data-testid="bv-pdf-reference"]').should("contain","exempel.pdf").and("contain","1 sida").contains("a","Öppna PDF").should("have.attr","href").and("match",/^blob:/);
     cy.get("#foretagsnamn").should("have.value","Exempel AB");
     cy.get('[data-testid="bv-pdf-reference"]').contains("button","Ta bort underlag").click();
     cy.get('[data-testid="bv-pdf-reference"]').contains("a","Öppna PDF").should("not.exist");
