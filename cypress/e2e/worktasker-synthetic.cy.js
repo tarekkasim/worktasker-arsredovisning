@@ -632,7 +632,7 @@ describe("Launch pricing matches checkout configuration", () => {
 });
 
 describe("Bolagsverket annual report history", () => {
-  it("lists available reports on demand, preserves current fields and clears stale results", () => {
+  it("automatically lists available reports, preserves current fields and clears stale results", () => {
     let code=200;
     cy.intercept("POST","/betalning-preview/scb-lookup/history.php",req=>{
       expect(req.body).to.deep.equal({orgnr:"5560000001",action:"list"});
@@ -650,18 +650,18 @@ describe("Bolagsverket annual report history", () => {
       if(!el.is(":visible"))cy.contains("button","Företagsinformation").click();
     });
     cy.get("#foretagsnamn").clear().type("Befintligt AB");
+    cy.wait("@bvHistory");
     cy.get("#organisationsnummer").clear().type("556000-0002");
     cy.get('[data-testid="bv-history-list"]').should("be.disabled");
     cy.get("#organisationsnummer").clear().type("556000-0001");
-    cy.get('[data-testid="bv-history-list"]').should("be.enabled").click();
     cy.wait("@bvHistory");
+    cy.get('[data-testid="bv-history-list"]').should("be.enabled");
     cy.get('[data-testid="bv-history"]').should("contain","2025-12-31").and("contain","2026-04-04");
     cy.get("#foretagsnamn").should("have.value","Befintligt AB");
     cy.get("#organisationsnummer").clear().type("556000-0019");
     cy.get('[data-testid="bv-history"]').should("not.contain","2025-12-31");
     cy.get("#organisationsnummer").clear().type("556000-0001");
     cy.then(()=>{code=429;});
-    cy.get('[data-testid="bv-history-list"]').click();
     cy.wait("@bvHistory");
     cy.get('[data-testid="bv-history"]').should("contain","Försök igen om en minut");
     cy.get("#foretagsnamn").should("have.value","Befintligt AB");
@@ -845,7 +845,7 @@ describe("Bolagsverket bulk history", () => {
     cy.get('[data-testid="bv-year-changes"]').should("contain","Två registrerade rapporter").and("contain","2023-12-31").and("contain","2024-12-31");
     cy.get('[data-testid="bv-text-change"]').should("contain","Tjänste- och entreprenaduppdrag");
     cy.get('[data-testid="bv-extra-notes"]').should("contain","Uppdrag redovisas enligt huvudregeln.").and("not.contain","Historisk äldre text.");
-    cy.get('[data-testid="bv-extra-notes"]').contains("button","Använd nottext").click();
+    cy.contains("button","Återanvänd 1 tomma textfält").click();
     cy.get('[data-testid="bv-extra-notes"]').should("contain","Befintlig not bevaras");
     cy.get('[data-testid="bv-extra-notes"]').contains("button","Använd nottext").should("not.exist");
     cy.contains("a",/^Noter$/).click();
@@ -973,7 +973,6 @@ describe("Annual report source workspace",()=>{
     cy.contains("a",/^Grunduppgifter$/).click();
     cy.get("#foretagsnamn").then(el=>{if(!el.is(":visible"))cy.contains("button","Företagsinformation").click();});
     cy.get("#foretagsnamn").clear().type("Exempel AB");
-    cy.get('[data-testid="bv-history-list"]').click();
     cy.wait("@sourceHistory");
     cy.get('[data-testid="bv-history"]').should("contain","Senaste tillgängliga").and("contain","Endast referens");
     cy.get('[data-testid="bv-history"]').contains("button","Använd som underlag").should("have.length",1);

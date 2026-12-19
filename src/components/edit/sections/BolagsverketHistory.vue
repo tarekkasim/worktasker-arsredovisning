@@ -49,8 +49,10 @@ async function choosePdf(event:Event){
 }
 let revision = 0;
 let abort: AbortController | null = null;
+let autoTimer: number | undefined;
 const org = () => props.orgnr.replace(/-/g,"");
 function reset() {
+  window.clearTimeout(autoTimer);
   revision++;
   abort?.abort();
   abort=null;
@@ -66,10 +68,15 @@ watch(() => [props.orgnr,props.valid,props.company] as const, () => {
     requested.value = true;
     message.value = filings.value.length ? "Välj en registrerad årsredovisning." : "Bolagsverket har inte returnerat några digitala årsredovisningar. Pappersinlämnade rapporter ingår inte i det kostnadsfria API:et. Du kan fortsätta utan import och uppdatera listan senare.";
   }
+  if (props.valid && !filings.value.length) {
+    // Restored drafts and SCB-only lookups have no cached document list.
+    autoTimer=window.setTimeout(()=>{if(!requested.value||!filings.value.length)void run('list');},650);
+  }
 }, {immediate:true});
 onBeforeUnmount(reset);
 async function run(action: "list"|"download", filing?: Filing) {
   if (!props.valid || busy.value) return;
+  window.clearTimeout(autoTimer);
   if (action==="download" && (!filing || !filings.value.some(f=>f.id===filing.id))) return;
   const nr=org(), current=++revision;
   const controller=new AbortController();
@@ -125,6 +132,8 @@ async function run(action: "list"|"download", filing?: Filing) {
     <button class="btn btn-outline-primary" type="button" :disabled="!valid || busy" data-testid="bv-history-list" @click="run('list')">
       {{ busy ? "Hämtar…" : requested ? "Uppdatera listan" : "Hämta tidigare årsredovisningar" }}
     </button>
+    <p v-if="!valid" class="small mt-2">Kontrollera organisationsnumret och företagsidentiteten ovan för att hämta rapporter automatiskt.</p>
+    <p v-else-if="!requested && !message && !busy" class="small mt-2">Söker efter registrerade rapporter automatiskt…</p>
     <p v-if="message" class="small mt-2 mb-0" role="status">{{ message }}</p>
     <ul v-if="requested && filings.length" class="list-group list-group-flush mt-2" aria-label="Registrerade årsredovisningar">
       <li v-for="(filing,index) in orderedFilings" :key="filing.id" class="list-group-item px-0 d-flex flex-wrap gap-2 align-items-center justify-content-between">
@@ -142,7 +151,7 @@ async function run(action: "list"|"download", filing?: Filing) {
       </li>
     </ul>
     <section class="border-top mt-3 pt-3" data-testid="bv-pdf-reference">
-      <h4 class="h6">Har du en tidigare årsredovisning som PDF?</h4>
+      <h4 class="h6">Alternativ: använd egen PDF</h4>
       <p class="small mb-2">Välj filen för att öppna den som underlag vid manuell inmatning. Dokumentet stannar i din webbläsare och inga uppgifter förs in automatiskt.</p>
       <label class="form-label small" for="bv-pdf-file">Välj PDF (max 16 MB)</label>
       <input id="bv-pdf-file" ref="pdfInput" class="form-control" type="file" accept=".pdf,application/pdf" :disabled="!valid||pdfBusy" @change="choosePdf">

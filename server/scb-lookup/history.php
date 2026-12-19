@@ -54,7 +54,7 @@ try {
         $data=wt_bv_comparison_zip($archive,$private,$org,$start,$end,$currency,true);
         if ($data===null) wt_bv_reply(422,['error'=>'unsupported_document']);
         wt_bv_reply(200,['orgnr'=>$org,'start'=>$start,'end'=>$end,'currency'=>$currency,
-            'documentId'=>$id,'registered'=>$selected['registered'],'values'=>(object)$data['values'],'checks'=>(object)$data['checks'],'texts'=>(object)$data['texts']]);
+            'documentId'=>$id,'registered'=>$selected['registered'],'framework'=>$data['framework']??'K2','values'=>(object)$data['values'],'checks'=>(object)$data['checks'],'texts'=>(object)$data['texts']]);
     }
     header('Content-Type: application/zip');
     header('Content-Disposition: attachment; filename="arsredovisning-'.$org.'-'.$selected['periodEnd'].'.zip"');

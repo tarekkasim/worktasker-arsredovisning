@@ -87,6 +87,7 @@ function onLogoFilePicked(file: File) {
     <CommonAccordionItem
       id="grunduppgifter-accordion-foretagsinformation"
       title="Företagsinformation"
+      :initially-open="true"
     >
       <div class="input-section">
         <label class="form-label" for="foretagsnamn">Företagsnamn:</label>

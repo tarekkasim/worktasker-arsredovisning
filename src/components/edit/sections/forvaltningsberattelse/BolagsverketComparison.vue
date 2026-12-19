@@ -29,7 +29,7 @@ const extraNotes = [
 type ExtraNote = typeof extraNotes[number];
 type TextKey = "AllmantVerksamheten"|"RedovisningsVarderingsprinciper"|ExtraNote["key"];
 const textKeys:TextKey[]=["AllmantVerksamheten","RedovisningsVarderingsprinciper",...extraNotes.map(n=>n.key)];
-type Preview = {filing:Filing;period:Period;index:number;values:Partial<Record<Metric,string>>;checks:Partial<Record<Check,string>>;texts:Partial<Record<TextKey,string>>};
+type Preview = {framework:"K2"|"K3";filing:Filing;period:Period;index:number;values:Partial<Record<Metric,string>>;checks:Partial<Record<Check,string>>;texts:Partial<Record<TextKey,string>>};
 const date = /^\d{4}-\d{2}-\d{2}$/;
 const documentId = /^[A-Za-z0-9][A-Za-z0-9._~-]{0,255}$/;
 const org = computed(()=>props.report.foretagsinformation.organisationsnummer.replace(/-/g,""));
@@ -113,8 +113,6 @@ function checkLocal(key:Check):string|undefined {
 const checks=computed(()=>Object.entries(preview.value?.checks??{}).map(([key,value])=>({
   key:key as Check,label:checkLabels[key as Check],value,local:checkLocal(key as Check)
 })));
-const immediatelyPrevious = computed(()=>preview.value?.index===0&&
-  periods.value.every(p=>p.slutdatum<=preview.value!.period.slutdatum));
 const reviewSource=computed(()=>{
   if(busy.value||batchBusy.value)return null;
   const p=preview.value??batchPreviews.value.find(p=>p.index===0);
@@ -191,8 +189,8 @@ const textChanges=computed(()=>{
     });
   });
 });
-const previousActivity=computed(()=>immediatelyPrevious.value?preview.value?.texts.AllmantVerksamheten:null);
-const previousPolicy=computed(()=>immediatelyPrevious.value?preview.value?.texts.RedovisningsVarderingsprinciper:null);
+const previousActivity=computed(()=>reviewSource.value?.texts.AllmantVerksamheten??null);
+const previousPolicy=computed(()=>reviewSource.value?.texts.RedovisningsVarderingsprinciper??null);
 const noteRow=computed(()=>{
   const rows=props.report.noter.filter(r=>r.taxonomyItemName==="se-gen-base:RedovisningsVarderingsprinciper"&&
      r.parentTaxonomyItemName==="se-gen-base:RedovisningsprinciperAbstract"&&isBeloppradString(r));
@@ -202,13 +200,26 @@ const blankText=(row:Belopprad|undefined)=>!!row&&isBeloppradString(row)&&!row.t
 const canApplyPreviousActivity=computed(()=>ready.value&&!!previousActivity.value&&blankText(props.activityRow));
 const canApplyPreviousPolicy=computed(()=>ready.value&&!!previousPolicy.value&&blankText(noteRow.value));
 function applyText(key:TextKey){
-  if(!ready.value||!immediatelyPrevious.value||busy.value||batchBusy.value)return;
+  if(!ready.value||!reviewSource.value||busy.value||batchBusy.value)return;
   const row=key==="AllmantVerksamheten"?props.activityRow:noteRow.value;
-  const text=preview.value?.texts[key];
+  const text=reviewSource.value?.texts[key];
   if(row&&isBeloppradString(row)&&!row.text?.trim()&&validText(text)){
     row.text=text;
     message.value="Historisk text införd som utkast. Kontrollera att den fortfarande gäller.";
   }
+}
+const reusableTextCount=computed(()=>Number(canApplyPreviousActivity.value)+Number(canApplyPreviousPolicy.value)+extraSuggestions.value.filter(n=>n.applicable).length);
+async function reuseAllTexts(){
+  if(!ready.value||!reviewSource.value||noteBusy.value||!reusableTextCount.value)return;
+  const snapshot=identity(),source=reviewSource.value;
+  if(canApplyPreviousActivity.value)applyText("AllmantVerksamheten");
+  if(canApplyPreviousPolicy.value)applyText("RedovisningsVarderingsprinciper");
+  for(const note of [...extraSuggestions.value].filter(n=>n.applicable)){
+    if(snapshot!==identity()||reviewSource.value!==source)return;
+    await applyExtraNote(note);
+  }
+  if(snapshot===identity()&&reviewSource.value===source)
+    message.value="Tillgängliga texter har behandlats. Kontrollera de införda texterna och eventuella kvarvarande noter för det nya året.";
 }
 function useKnownFilings(){
   if(!ready.value||!knownFilings.value?.length)return false;
@@ -241,7 +252,7 @@ async function request(action:"list"|"compare",match?:{filing:Filing;period:Peri
     });
     if(nonce!==revision||snapshot!==identity())return;
     if(response.status===429){message.value="Många förfrågningar just nu. Försök igen om en minut.";return;}
-    if(response.status===422){message.value="Rapportens format, period eller taxonomi kan inte verifieras. Fyll i värdena manuellt.";return;}
+    if(response.status===422){message.value="Rapporten finns hos Bolagsverket, men dess innehåll kunde inte verifieras för automatisk import. Hämta originalet under Grunduppgifter.";return;}
     if(!response.ok)throw Error("unavailable");
     const result=await response.json();
     if(nonce!==revision||snapshot!==identity())return;
@@ -275,7 +286,13 @@ async function request(action:"list"|"compare",match?:{filing:Filing;period:Peri
       if(!validText(value))throw Error("invalid text");
       texts[key]=value;
     }
-    preview.value={...match,period:{...match.period},values,checks,texts};
+    const framework=result.framework??"K2";
+    if(framework!=="K2"&&framework!=="K3")throw Error("invalid framework");
+    if(framework==="K3"){
+      for(const key of textKeys)if(key!=="AllmantVerksamheten")delete texts[key];
+      for(const key of Object.keys(checkLabels) as Check[])delete checks[key];
+    }
+    preview.value={...match,period:{...match.period},values,checks,texts,framework};
     message.value=Object.keys(values).length||Object.keys(texts).length||Object.keys(checks).length?"Granska rapportens värden. Bara tomma fält kan fyllas i här.":"Inga entydiga nyckeltal kunde verifieras i rapporten.";
   }catch{
     if(nonce===revision)message.value="Bolagsverkets dokumenttjänst är tillfälligt otillgänglig. Du kan fylla i värdena manuellt.";
@@ -364,7 +381,7 @@ function apply(){
 <template>
   <div class="border rounded p-3 my-3" data-testid="bv-comparison">
     <h3 class="h6">Återanvänd tidigare årsredovisning</h3>
-    <p class="small">Granska nyckeltal, verksamhetstext och redovisningsprinciper från tidigare registrerade K2-årsredovisningar. Befintliga uppgifter ändras inte.</p>
+    <p class="small">Granska nyckeltal och verksamhetstext från tidigare registrerade årsredovisningar. Redovisningsprinciper och noter återanvänds endast från K2. Befintliga uppgifter ändras inte.</p>
     <button class="btn btn-outline-primary" type="button" :disabled="!ready||busy||batchBusy" @click="request('list',undefined,false,filings.length>0)">
       {{ busy?"Hämtar…":"Hämta förslag från Bolagsverket" }}
     </button>
@@ -397,7 +414,7 @@ function apply(){
       <p class="small">Högst tre tidigare år i flerårsöversikten. Bara verifierade värden i tomma fält kan föras in. Saknade värden lämnas tomma.</p>
       <div v-for="p in batchPreviews" :key="p.index" class="border-top py-2">
         <strong>{{ p.period.startdatum }} – {{ p.period.slutdatum }}</strong>
-        <div class="small">Källa: Bolagsverket, registrerad {{ p.filing.registered }}</div>
+        <div class="small">Källa: Bolagsverket, registrerad {{ p.filing.registered }} · {{ p.framework }}</div>
         <div v-for="item in batchSuggestions.filter(i=>i.index===p.index)" :key="item.key" class="small">
           {{ item.label }}: {{ format(item.value,item.key) }}.
           <span v-if="item.existing===''" class="text-success">Tomt fält.</span>
@@ -412,6 +429,7 @@ function apply(){
       <button v-if="batchPreviews.length" type="button" class="btn btn-primary mt-2" :disabled="busy||batchBusy||!batchEmpty" @click="applyBatch">Fyll i {{ batchEmpty }} tomma historiska fält</button>
     </div>
     <div v-if="!batchBusy&&preview&&(suggestions.length||checks.length||previousActivity||previousPolicy||extraSuggestions.length)" class="mt-3" data-testid="bv-comparison-preview">
+      <p v-if="preview.framework==='K3'" class="small text-warning-emphasis">K3-rapport: endast verifierade historiska nyckeltal och verksamhetstext. K3-noter och redovisningsprinciper förs inte över till K2.</p>
       <p class="small">Källa: Bolagsverket, registrerad {{ preview.filing.registered }}. Räkenskapsår {{ preview.period.startdatum }} – {{ preview.period.slutdatum }}. Värden kan vara avrundade i källdokumentet.</p>
       <div v-for="item in suggestions" :key="item.key" class="border-top py-2">
         <div class="fw-semibold">{{ item.label }}</div>
@@ -428,20 +446,6 @@ function apply(){
         <div v-else class="small">Fältet kunde inte matchas. Fyll i det manuellt.</div>
       </div>
       <button v-if="suggestions.length" type="button" class="btn btn-primary mt-2" :disabled="busy||!selection.length" @click="apply">För in valda värden</button>
-      <section v-if="previousActivity" class="border-top mt-3 pt-3" data-testid="bv-prior-activity">
-        <h4 class="h6">Tidigare års allmänna verksamhetsbeskrivning</h4>
-        <p style="white-space:pre-wrap">{{ previousActivity }}</p>
-        <p class="small">Kontrollera att texten, inklusive eventuella datum och säte, fortfarande stämmer för det nya året.</p>
-        <button v-if="canApplyPreviousActivity" class="btn btn-outline-primary" type="button" @click="applyText('AllmantVerksamheten')">Använd tidigare verksamhetstext</button>
-        <p v-else class="small">Befintlig verksamhetstext ändras inte.</p>
-      </section>
-      <section v-if="previousPolicy" class="border-top mt-3 pt-3" data-testid="bv-prior-policy">
-        <h4 class="h6">Tidigare redovisnings- och värderingsprinciper</h4>
-        <p style="white-space:pre-wrap">{{ previousPolicy }}</p>
-        <p class="small">Kontrollera mot gällande regler och årets förhållanden innan texten återanvänds i Noter.</p>
-        <button v-if="canApplyPreviousPolicy" class="btn btn-outline-primary" type="button" @click="applyText('RedovisningsVarderingsprinciper')">Använd tidigare redovisningsprinciper</button>
-        <p v-else class="small">Befintlig not bevaras. Granska texten och komplettera manuellt under Noter.</p>
-      </section>
       <section v-if="checks.length" class="border-top mt-3 pt-3" data-testid="bv-historical-checks">
         <h4 class="h6">Kontroll mot föregående års bokföring</h4>
         <p class="small">Jämför registrerade kontrolltal med jämförelsekolumnen i resultat- och balansräkningen. Avrundning i källan kan ge differenser.</p>
@@ -456,6 +460,21 @@ function apply(){
         </div>
       </section>
     </div>
+      <section v-if="previousActivity" class="border-top mt-3 pt-3" data-testid="bv-prior-activity">
+        <h4 class="h6">Tidigare års allmänna verksamhetsbeskrivning</h4>
+        <p style="white-space:pre-wrap">{{ previousActivity }}</p>
+        <p class="small">Kontrollera att texten, inklusive eventuella datum och säte, fortfarande stämmer för det nya året.</p>
+        <button v-if="canApplyPreviousActivity" class="btn btn-outline-primary" type="button" @click="applyText('AllmantVerksamheten')">Använd tidigare verksamhetstext</button>
+        <p v-else class="small">Befintlig verksamhetstext ändras inte.</p>
+      </section>
+      <section v-if="previousPolicy" class="border-top mt-3 pt-3" data-testid="bv-prior-policy">
+        <h4 class="h6">Tidigare redovisnings- och värderingsprinciper</h4>
+        <p style="white-space:pre-wrap">{{ previousPolicy }}</p>
+        <p class="small">Kontrollera mot gällande regler och årets förhållanden innan texten återanvänds i Noter.</p>
+        <button v-if="canApplyPreviousPolicy" class="btn btn-outline-primary" type="button" @click="applyText('RedovisningsVarderingsprinciper')">Använd tidigare redovisningsprinciper</button>
+        <p v-else class="small">Befintlig not bevaras. Granska texten och komplettera manuellt under Noter.</p>
+      </section>
+    <button v-if="reusableTextCount" type="button" class="btn btn-primary mt-3" :disabled="noteBusy" @click="reuseAllTexts">Återanvänd {{ reusableTextCount }} tomma textfält</button>
     <section v-if="extraSuggestions.length" class="border-top mt-3 pt-3" data-testid="bv-extra-notes">
       <h4 class="h6">Tidigare K2-noter</h4>
       <p class="small">Källa: Bolagsverket, {{ reviewSource?.period.slutdatum }}. Kontrollera varje text mot årets faktiska förhållanden. Inga belopp eller befintliga noter skrivs över.</p>
