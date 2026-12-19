@@ -59,7 +59,7 @@ const municipality = ref("");
 const activityPreview = computed(() => {
   const a = activity.value.trim().replace(/[.]+$/, "");
   const m = municipality.value.trim().replace(/[.]+$/, "");
-  if (!a || !m || /[<>\[\]{}]/.test(a + m)) return "";
+  if (!a || !m || Array.from("<>[]{}").some(char => (a + m).includes(char))) return "";
   return "Bolaget bedriver " + a + " med säte i " + m + ".";
 });
 function applyActivity() {
