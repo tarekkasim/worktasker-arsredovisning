@@ -181,6 +181,35 @@ check($k3Result['checks']===[]&&array_keys($k3Result['texts'])===['AllmantVerksa
 check($reuse($k3,'5560000019')===null);
 echo "Historical narrative, balance checks and K2 reuse safety passed\n";
 
+// Reproduce the structure of a real K3 report without storing company data.
+$roundingFixture=str_replace(
+    ['scale="3" format="ixt:numspacecomma">1 234,5','unitRef="kr">1234500','unitRef="kr" sign="-">25000','decimals="0">100000</ix:nonFraction>','name="base:AllmantVerksamheten"'],
+    ['decimals="-3" scale="3" format="ixt:numspacecomma">1 235','unitRef="kr" decimals="0">1234954','unitRef="kr" sign="-" decimals="0">1786029','decimals="0">1000167</ix:nonFraction>','name="base:VerksamhetenArtInriktning"'],
+    $k3
+);
+$roundedFacts='
+ <ix:nonFraction name="base:ResultatEfterFinansiellaPoster" contextRef="p" unitRef="kr" decimals="-3" scale="3" sign="-">1786</ix:nonFraction>
+ <ix:nonFraction name="base:Tillgangar" contextRef="b" unitRef="kr" decimals="-3" scale="3">1000</ix:nonFraction>
+';
+$roundingFixture=str_replace('</html>',$roundedFacts.'</html>',$roundingFixture);
+$roundingResult=$reuse($roundingFixture);
+check($roundingResult['values']===['Nettoomsattning'=>'1234954','ResultatEfterFinansiellaPoster'=>'-1786029','Soliditet'=>'45.25','Tillgangar'=>'1000167']);
+check($roundingResult['checks']===[]&&array_keys($roundingResult['texts'])===['AllmantVerksamheten']);
+check($extract($roundingFixture)===array_diff_key($roundingResult['values'],['Tillgangar'=>true]));
+foreach (['1234400','1234500','1235500'] as $wrong) {
+    check(!isset($reuse(str_replace('1234954',$wrong,$roundingFixture))['values']['Nettoomsattning']));
+}
+check(!isset($reuse(str_replace('decimals="0">1234954','>1234954',$roundingFixture))['values']['Nettoomsattning']));
+check(!isset($reuse(str_replace('decimals="-3" scale="3" format="ixt:numspacecomma">1 235','decimals="-1" scale="3" format="ixt:numspacecomma">1 235',$roundingFixture))['values']['Nettoomsattning']));
+$extraExact='<ix:nonFraction name="base:Nettoomsattning" contextRef="p" unitRef="kr" decimals="0">1234955</ix:nonFraction>';
+check(!isset($reuse(str_replace('</html>',$extraExact.'</html>',$roundingFixture))['values']['Nettoomsattning']));
+check(!isset($reuse(str_replace('</html>',str_replace('unitRef="kr"','unitRef="invalid"',$extraExact).'</html>',$roundingFixture))['values']['Nettoomsattning']));
+$aliasConflict='<ix:nonNumeric name="base:AllmantVerksamheten" contextRef="p">Annan verksamhet.</ix:nonNumeric>';
+check(!isset($reuse(str_replace('</html>',$aliasConflict.'</html>',$roundingFixture))['texts']['AllmantVerksamheten']));
+$roundingK2=str_replace('gaap/k3/risbs/2021-10-31/se-k3-risbs-2021-10-31.xsd','gaap/k2/risbs/2021-10-31/se-k2-risbs-2021-10-31.xsd',$roundingFixture);
+check(!isset($reuse($roundingK2)['values']['Nettoomsattning']));
+echo "K3 exact/rounded duplicates and activity alias passed\n";
+
 $noteFixture=str_replace('</html>','
  <ix:nonNumeric name="base:AvskrivningarImmateriellaAnlaggningstillgangarKommentar" contextRef="p">Immateriella tillgångar skrivs av linjärt.</ix:nonNumeric>
  <ix:nonNumeric name="base:AvskrivningarMateriellaAnlaggningstillgangarKommentar" contextRef="p">Materiella tillgångar skrivs av linjärt.</ix:nonNumeric>
