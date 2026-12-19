@@ -795,7 +795,7 @@ describe("Bolagsverket bulk history", () => {
       expect(req.body.end).to.eq(doc.periodEnd);
       compared.push(doc.id);
       req.reply({body:{orgnr:"5560000001",start:req.body.start,end:req.body.end,currency:"SEK",
-        documentId:doc.id,registered:doc.registered,values:{Nettoomsattning:doc.id==="bulk-2024"?"1000":"2000",ResultatEfterFinansiellaPoster:"300"}}});
+        documentId:doc.id,registered:doc.registered,values:{Nettoomsattning:doc.id==="bulk-2024"?"1000":"2000",ResultatEfterFinansiellaPoster:"300"},texts:{RedovisningsprinciperTjansteOchEntreprenaduppdrag:doc.id==="bulk-2024"?"Uppdrag redovisas enligt huvudregeln.":"Historisk äldre text."}}});
     }).as("bulk");
     cy.visit("/betalning-preview/");
     cy.contains("button","Skapa årsredovisning",{timeout:30000}).click();
@@ -835,6 +835,16 @@ describe("Bolagsverket bulk history", () => {
     cy.get(profit(1)).filter(":visible").should("have.value","300");
     cy.get(profit(2)).filter(":visible").should("have.value","300");
     cy.contains("button","Fyll i 0 tomma historiska fält").should("be.disabled");
+    cy.get('[data-testid="bv-year-changes"]').should("contain","Två registrerade rapporter").and("contain","2023-12-31").and("contain","2024-12-31");
+    cy.get('[data-testid="bv-text-change"]').should("contain","Tjänste- och entreprenaduppdrag");
+    cy.get('[data-testid="bv-extra-notes"]').should("contain","Uppdrag redovisas enligt huvudregeln.").and("not.contain","Historisk äldre text.");
+    cy.get('[data-testid="bv-extra-notes"]').contains("button","Använd nottext").click();
+    cy.get('[data-testid="bv-extra-notes"]').should("contain","Befintlig not bevaras");
+    cy.get('[data-testid="bv-extra-notes"]').contains("button","Använd nottext").should("not.exist");
+    cy.contains("a",/^Noter$/).click();
+    cy.get("textarea").should(($els)=>{
+      expect([...$els].some(e=>e.value==="Uppdrag redovisas enligt huvudregeln.")).to.eq(true);
+    });
     cy.then(()=>expect(compared).to.deep.equal(["bulk-2024","bulk-2023"]));
   });
 });

@@ -170,3 +170,21 @@ check(!isset($reuse($conflicting)['texts']['AllmantVerksamheten']));
 $modern=str_replace(['gaap/k2/risbs/2017-09-30/se-k2-risbs-2017-09-30.xsd','gen-base/2017-09-30'],['gaap/k2-all/ab/risbs/2024-09-12/se-k2-ab-risbs-2024-09-12.xsd','gen-base/2021-10-31'],$reuseFixture);
 check($reuse($modern)===$reused);
 echo "Historical narrative, balance checks and K2 reuse safety passed\n";
+
+$noteFixture=str_replace('</html>','
+ <ix:nonNumeric name="base:AvskrivningarImmateriellaAnlaggningstillgangarKommentar" contextRef="p">Immateriella tillgångar skrivs av linjärt.</ix:nonNumeric>
+ <ix:nonNumeric name="base:AvskrivningarMateriellaAnlaggningstillgangarKommentar" contextRef="p">Materiella tillgångar skrivs av linjärt.</ix:nonNumeric>
+ <ix:nonNumeric name="base:RedovisningsprinciperTjansteOchEntreprenaduppdrag" contextRef="p">Uppdrag redovisas enligt huvudregeln.</ix:nonNumeric>
+ <ix:nonNumeric name="base:RedovisningsprinciperAnskaffningsvardeEgentillverkadevaror" contextRef="p">Direkta tillverkningskostnader ingår.</ix:nonNumeric>
+ <ix:nonNumeric name="base:NotExceptionellaIntakterKostnaderKommentar" contextRef="p">Ska inte återanvändas automatiskt.</ix:nonNumeric>
+ </html>',$modern);
+$noteResult=$reuse($noteFixture);
+check(count($noteResult['texts'])===6);
+check($noteResult['texts']['AvskrivningarMateriellaAnlaggningstillgangarKommentar']==='Materiella tillgångar skrivs av linjärt.');
+check($noteResult['texts']['RedovisningsprinciperTjansteOchEntreprenaduppdrag']==='Uppdrag redovisas enligt huvudregeln.');
+check(!isset($noteResult['texts']['NotExceptionellaIntakterKostnaderKommentar']));
+$noteConflict=str_replace('</html>','<ix:nonNumeric name="base:RedovisningsprinciperTjansteOchEntreprenaduppdrag" contextRef="p">Annan uppgift</ix:nonNumeric></html>',$noteFixture);
+check(!isset($reuse($noteConflict)['texts']['RedovisningsprinciperTjansteOchEntreprenaduppdrag']));
+$noteWrongContext=str_replace('name="base:AvskrivningarMateriellaAnlaggningstillgangarKommentar" contextRef="p"','name="base:AvskrivningarMateriellaAnlaggningstillgangarKommentar" contextRef="group"',$noteFixture);
+check(!isset($reuse($noteWrongContext)['texts']['AvskrivningarMateriellaAnlaggningstillgangarKommentar']));
+echo "Additional K2 note allowlist and conflicts passed\n";

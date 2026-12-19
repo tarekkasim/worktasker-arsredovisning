@@ -6,7 +6,9 @@ const WT_BV_XBRLI='http://www.xbrl.org/2003/instance';
 const WT_BV_IX=['http://www.xbrl.org/2008/inlineXBRL','http://www.xbrl.org/2013/inlineXBRL'];
 const WT_BV_METRICS=['Nettoomsattning','ResultatEfterFinansiellaPoster','Soliditet'];
 const WT_BV_CHECKS=['Tillgangar','EgetKapital','EgetKapitalSkulder','AretsResultat'];
-const WT_BV_TEXTS=['AllmantVerksamheten','RedovisningsVarderingsprinciper'];
+const WT_BV_TEXTS=['AllmantVerksamheten','RedovisningsVarderingsprinciper',
+    'AvskrivningarImmateriellaAnlaggningstillgangarKommentar','AvskrivningarMateriellaAnlaggningstillgangarKommentar',
+    'RedovisningsprinciperTjansteOchEntreprenaduppdrag','RedovisningsprinciperAnskaffningsvardeEgentillverkadevaror'];
 
 // Exact decimal normalization; no float rounding, guessing or arithmetic on
 // untrusted markup. Only the transformations explicitly understood here.

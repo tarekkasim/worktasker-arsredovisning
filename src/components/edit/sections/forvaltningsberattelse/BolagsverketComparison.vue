@@ -1,7 +1,9 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, ref, watch } from "vue";
 import { type Arsredovisning, reportIdentityProblem } from "@/model/arsredovisning/Arsredovisning.ts";
-import type { Belopprad } from "@/model/arsredovisning/Belopprad.ts";
+import { type Belopprad, createBelopprad, createBeloppradInList } from "@/model/arsredovisning/Belopprad.ts";
+import { getTaxonomyManager } from "@/util/TaxonomyManager.ts";
+import { TaxonomyRootName } from "@/model/taxonomy/TaxonomyItem.ts";
 import { isBeloppradComparable } from "@/model/arsredovisning/beloppradtyper/BaseBeloppradComparable.ts";
 
 import { verifiedCompany } from "@/util/companyLookup.ts";
@@ -18,7 +20,15 @@ type Filing = {id:string;periodEnd:string;registered:string;format:string};
 type Period = {startdatum:string;slutdatum:string};
 const checkLabels = {Tillgangar:"Summa tillgångar",EgetKapital:"Eget kapital",EgetKapitalSkulder:"Summa eget kapital och skulder",AretsResultat:"Årets resultat"} as const;
 type Check = keyof typeof checkLabels;
-type TextKey = "AllmantVerksamheten"|"RedovisningsVarderingsprinciper";
+const extraNotes = [
+  {key:"AvskrivningarImmateriellaAnlaggningstillgangarKommentar",parent:"RedovisningsprinciperImmateriellaAnlaggningstillgangar",label:"Avskrivningar – immateriella anläggningstillgångar"},
+  {key:"AvskrivningarMateriellaAnlaggningstillgangarKommentar",parent:"RedovisningsprinciperMateriellaAnlaggningstillgangar",label:"Avskrivningar – materiella anläggningstillgångar"},
+  {key:"RedovisningsprinciperTjansteOchEntreprenaduppdrag",parent:"RedovisningsprinciperAbstract",label:"Tjänste- och entreprenaduppdrag"},
+  {key:"RedovisningsprinciperAnskaffningsvardeEgentillverkadevaror",parent:"RedovisningsprinciperAbstract",label:"Anskaffningsvärde för egentillverkade varor"},
+] as const;
+type ExtraNote = typeof extraNotes[number];
+type TextKey = "AllmantVerksamheten"|"RedovisningsVarderingsprinciper"|ExtraNote["key"];
+const textKeys:TextKey[]=["AllmantVerksamheten","RedovisningsVarderingsprinciper",...extraNotes.map(n=>n.key)];
 type Preview = {filing:Filing;period:Period;index:number;values:Partial<Record<Metric,string>>;checks:Partial<Record<Check,string>>;texts:Partial<Record<TextKey,string>>};
 const date = /^\d{4}-\d{2}-\d{2}$/;
 const documentId = /^[A-Za-z0-9][A-Za-z0-9._~-]{0,255}$/;
@@ -42,7 +52,7 @@ const batchSuggestions=computed(()=>batchPreviews.value.flatMap(p=>metrics.flatM
 const batchEmpty=computed(()=>batchSuggestions.value.filter(item=>item.existing==="").length);
 let batchGeneration=0;
 let revision=0, controller:AbortController|null=null;
-const identity = ()=>JSON.stringify([props.report.id,org.value,currency.value,props.report.verksamhetsarNuvarande.startdatum,reportIdentityProblem(props.report),periods.value]);
+const identity = ()=>JSON.stringify([props.report.id,org.value,currency.value,props.report.verksamhetsarNuvarande.startdatum,props.report.verksamhetsarNuvarande.slutdatum,reportIdentityProblem(props.report),periods.value]);
 const knownFilings = computed(()=>verifiedCompany(props.report.companyLookup,org.value)?.documents ?? null);
 const matches = computed(()=>filings.value.flatMap(f=>periods.value.map((p,index)=>({filing:f,period:p,index}))
   .filter(x=>eligible(x.period)&&x.period.slutdatum===f.periodEnd)));
@@ -98,6 +108,82 @@ const checks=computed(()=>Object.entries(preview.value?.checks??{}).map(([key,va
 })));
 const immediatelyPrevious = computed(()=>preview.value?.index===0&&
   periods.value.every(p=>p.slutdatum<=preview.value!.period.slutdatum));
+const reviewSource=computed(()=>{
+  if(busy.value||batchBusy.value)return null;
+  const p=preview.value??batchPreviews.value.find(p=>p.index===0);
+  return p&&p.index===0&&eligible(p.period)&&periods.value.every(y=>y.slutdatum<=p.period.slutdatum)?p:null;
+});
+function extraRows(note:ExtraNote){
+  return props.report.noter.filter(r=>r.taxonomyItemName==="se-gen-base:"+note.key);
+}
+const extraSuggestions=computed(()=>extraNotes.flatMap(note=>{
+  const text=reviewSource.value?.texts[note.key];
+  if(!validText(text))return [];
+  const rows=extraRows(note);
+  const existing=rows.length===1&&isBeloppradString(rows[0])&&rows[0].parentTaxonomyItemName==="se-gen-base:"+note.parent&&rows[0].labelType==="terseLabel"?(rows[0].text??''):undefined;
+  const applicable=rows.length===0||(rows.length===1&&existing!==undefined&&!existing.trim());
+  return [{...note,text,existing,applicable}];
+}));
+const noteBusy=ref(false);
+async function applyExtraNote(note:ExtraNote){
+  const source=reviewSource.value;
+  const text=source?.texts[note.key];
+  if(!source||!ready.value||noteBusy.value||!validText(text))return;
+  const snapshot=identity(), nonce=revision, report=props.report;
+  noteBusy.value=true;
+  try{
+    const manager=await getTaxonomyManager(TaxonomyRootName.NOTER);
+    if(snapshot!==identity()||nonce!==revision||report!==props.report||reviewSource.value!==source||!ready.value)return;
+    const item=manager.getItemByCompleteInfo("se-gen-base:"+note.key,"terseLabel","se-gen-base:"+note.parent);
+    if(item.properties.type!=="xbrli:stringItemType"||item.properties.periodType!=="duration")return;
+    const rows=extraRows(note);
+    if(rows.length>1)return;
+    if(rows.length===1){
+      const row=rows[0];
+      if(!isBeloppradString(row)||row.parentTaxonomyItemName!==item.parent?.xmlName||row.labelType!==item.additionalData.labelType||row.text?.trim())return;
+      row.text=text;
+    }else{
+      const row=createBelopprad(item);
+      if(!isBeloppradString(row))return;
+      row.text=text;
+      if(!createBeloppradInList(manager,report.noter,item,row,null,"all"))return;
+    }
+    message.value="Tidigare nottext införd som utkast. Kontrollera att den gäller årets förhållanden.";
+  }catch{
+    message.value="Noten kunde inte matchas säkert. Komplettera manuellt under Noter.";
+  }finally{noteBusy.value=false;}
+}
+const changes=computed(()=>{
+  if(busy.value||batchBusy.value)return [];
+  const reports=batchPreviews.value.length?batchPreviews.value:(preview.value?[preview.value]:[]);
+  return reports.flatMap(older=>{
+    const newer=reports.find(p=>p.index===older.index-1&&p.period.startdatum>older.period.slutdatum);
+    const currentPeriod=props.report.verksamhetsarNuvarande;
+    const isCurrent=older===reviewSource.value&&date.test(currentPeriod.startdatum)&&date.test(currentPeriod.slutdatum)&&currentPeriod.startdatum<=currentPeriod.slutdatum&&older.period.slutdatum<currentPeriod.startdatum;
+    if(!newer&&!isCurrent)return [];
+    return metrics.flatMap(m=>{
+      const before=older.values[m.key];
+      const after=newer?newer.values[m.key]:rowFor(m.key)?.beloppNuvarandeAr;
+      if(!validValue(m.key,before)||!validValue(m.key,after))return [];
+      const diff=Number(after)-Number(before);
+      const delta=new Intl.NumberFormat("sv-SE",{maximumFractionDigits:6,signDisplay:"exceptZero"}).format(diff)+(m.key==="Soliditet"?" procentenheter":" "+currency.value);
+      return [{key:m.key+":"+older.index,label:m.label,from:older.period.slutdatum,to:newer?.period.slutdatum??currentPeriod.slutdatum,before:format(before,m.key),after:format(after,m.key),delta,local:!newer}];
+    });
+  });
+});
+const textChanges=computed(()=>{
+  if(busy.value||batchBusy.value)return [];
+  return batchPreviews.value.flatMap(older=>{
+    const newer=batchPreviews.value.find(p=>p.index===older.index-1&&p.period.startdatum>older.period.slutdatum);
+    if(!newer)return [];
+    return textKeys.flatMap(key=>{
+      const before=older.texts[key],after=newer.texts[key];
+      if(!validText(before)||!validText(after)||before.replace(/\s+/g," ").trim()===after.replace(/\s+/g," ").trim())return [];
+      const label=key==="AllmantVerksamheten"?"Allmänt om verksamheten":key==="RedovisningsVarderingsprinciper"?"Redovisnings- och värderingsprinciper":extraNotes.find(n=>n.key===key)?.label??key;
+      return [{key:key+":"+older.index,label,from:older.period.slutdatum,to:newer.period.slutdatum,before,after}];
+    });
+  });
+});
 const previousActivity=computed(()=>immediatelyPrevious.value?preview.value?.texts.AllmantVerksamheten:null);
 const previousPolicy=computed(()=>immediatelyPrevious.value?preview.value?.texts.RedovisningsVarderingsprinciper:null);
 const noteRow=computed(()=>{
@@ -172,7 +258,7 @@ async function request(action:"list"|"compare",match?:{filing:Filing;period:Peri
       if(!validValue(key,value))throw Error("invalid check");
       checks[key]=value;
     }
-    for(const key of ["AllmantVerksamheten","RedovisningsVarderingsprinciper"] as const){
+    for(const key of textKeys){
       const value=result.texts?.[key];
       if(value===undefined)continue;
       if(!validText(value))throw Error("invalid text");
@@ -209,7 +295,7 @@ async function fetchBatch(){
       await request("compare",group.matches[0],true);
       if(!active())return;
       const result=preview.value as Preview|null;
-      if(result&&result.index===group.index&&Object.keys(result.values).length)batchPreviews.value.push(result);
+      if(result&&result.index===group.index&&(Object.keys(result.values).length||Object.keys(result.texts).length||Object.keys(result.checks).length))batchPreviews.value.push(result);
       else batchIssues.value.push(label+": Inga verifierade nyckeltal. "+message.value);
       if(message.value.startsWith("Många förfrågningar")){
         batchIssues.value.push("Återstående år hämtades inte på grund av tillfällig begränsning. Försök igen senare.");break;
@@ -292,7 +378,7 @@ function apply(){
       </ul>
       <button v-if="batchPreviews.length" type="button" class="btn btn-primary mt-2" :disabled="busy||batchBusy||!batchEmpty" @click="applyBatch">Fyll i {{ batchEmpty }} tomma historiska fält</button>
     </div>
-    <div v-if="!batchBusy&&preview&&(suggestions.length||checks.length||previousActivity||previousPolicy)" class="mt-3" data-testid="bv-comparison-preview">
+    <div v-if="!batchBusy&&preview&&(suggestions.length||checks.length||previousActivity||previousPolicy||extraSuggestions.length)" class="mt-3" data-testid="bv-comparison-preview">
       <p class="small">Källa: Bolagsverket, registrerad {{ preview.filing.registered }}. Räkenskapsår {{ preview.period.startdatum }} – {{ preview.period.slutdatum }}. Värden kan vara avrundade i källdokumentet.</p>
       <div v-for="item in suggestions" :key="item.key" class="border-top py-2">
         <div class="fw-semibold">{{ item.label }}</div>
@@ -337,5 +423,31 @@ function apply(){
         </div>
       </section>
     </div>
+    <section v-if="extraSuggestions.length" class="border-top mt-3 pt-3" data-testid="bv-extra-notes">
+      <h4 class="h6">Tidigare K2-noter</h4>
+      <p class="small">Källa: Bolagsverket, {{ reviewSource?.period.slutdatum }}. Kontrollera varje text mot årets faktiska förhållanden. Inga belopp eller befintliga noter skrivs över.</p>
+      <div v-for="note in extraSuggestions" :key="note.key" class="border-top py-2">
+        <strong>{{ note.label }}</strong>
+        <p style="white-space:pre-wrap">{{ note.text }}</p>
+        <button v-if="note.applicable" type="button" class="btn btn-outline-primary btn-sm" :disabled="noteBusy" @click="applyExtraNote(note)">Använd nottext</button>
+        <p v-else class="small">Befintlig not bevaras eller kan inte matchas entydigt.
+          <span v-if="note.existing&&note.existing.trim()!==note.text.trim()" class="text-warning-emphasis">Texten skiljer sig från årets not.</span>
+        </p>
+      </div>
+    </section>
+    <section v-if="changes.length||textChanges.length" class="border-top mt-3 pt-3" data-testid="bv-year-changes">
+      <h4 class="h6">Förändringar mellan räkenskapsåren</h4>
+      <p class="small">Skillnader mellan verifierade värden, eller mot årets ifyllda belopp. Räkenskapsårens längd och avrundning kan påverka jämförelsen.</p>
+      <div v-for="item in changes" :key="item.key" class="border-top py-2 small">
+        <strong>{{ item.label }}: {{ item.delta }}</strong>
+        <div>{{ item.from }}: {{ item.before }} → {{ item.to }}: {{ item.after }}</div>
+        <span>{{ item.local?"Jämfört med årets utkast":"Två registrerade rapporter" }}</span>
+      </div>
+      <details v-for="item in textChanges" :key="item.key" class="border-top py-2 small" data-testid="bv-text-change">
+        <summary>{{ item.label }} – ändrad text ({{ item.from }} → {{ item.to }})</summary>
+        <p>Registrerad {{ item.from }}:</p><p style="white-space:pre-wrap">{{ item.before }}</p>
+        <p>Registrerad {{ item.to }}:</p><p style="white-space:pre-wrap">{{ item.after }}</p>
+      </details>
+    </section>
   </div>
 </template>
