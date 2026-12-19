@@ -4,7 +4,7 @@
  * Hanterar information som företagsnamn, organisationsnummer, författare, redovisningsvaluta och räkenskapsår.
  */
 
-import { type Arsredovisning } from "@/model/arsredovisning/Arsredovisning.ts";
+import { type Arsredovisning, reportIdentityProblem } from "@/model/arsredovisning/Arsredovisning.ts";
 import { REDOVISNINGSVALUTOR } from "@/data/redovisningsvalutor.ts";
 import { AVGIVANDE_TYPER } from "@/data/avgivande.ts";
 import BolagsverketHistory from "@/components/edit/sections/BolagsverketHistory.vue";
@@ -13,7 +13,7 @@ import CommonDeleteButton from "@/components/common/CommonDeleteButton.vue";
 import CommonAccordion from "@/components/common/CommonAccordion.vue";
 import CommonAccordionItem from "@/components/common/CommonAccordionItem.vue";
 import { computed, ref, watch } from "vue";
-import { fetchCompany, verifiedCompany } from "@/util/companyLookup.ts";
+import { fetchCompany, verifiedCompany, type Filing } from "@/util/companyLookup.ts";
 import CommonOrgnrInput, {
   type OrgnrValidationStatus,
 } from "@/components/common/CommonOrgnrInput.vue";
@@ -23,6 +23,10 @@ const arsredovisning = defineModel<Arsredovisning>("arsredovisning", {
   required: true,
 });
 
+const emit = defineEmits<{ reviewHistory: [filing: Filing] }>();
+const comparisonEnds = computed(()=>arsredovisning.value.verksamhetsarTidigare.slice(0,3)
+  .filter(p=>/^\d{4}-\d{2}-\d{2}$/.test(p.startdatum)&&/^\d{4}-\d{2}-\d{2}$/.test(p.slutdatum)&&p.startdatum<=p.slutdatum&&p.slutdatum<arsredovisning.value.verksamhetsarNuvarande.startdatum)
+  .map(p=>p.slutdatum));
 const maxLogoSizeKB = 512;
 
 const orgnrValidationStatus = ref<OrgnrValidationStatus>("awaiting_input");
@@ -131,7 +135,7 @@ function onLogoFilePicked(file: File) {
         </div>
       </div>
 
-      <BolagsverketHistory :orgnr="arsredovisning.foretagsinformation.organisationsnummer" :valid="orgnrValidationStatus === 'ok'" :company="company" />
+      <BolagsverketHistory :orgnr="arsredovisning.foretagsinformation.organisationsnummer" :valid="orgnrValidationStatus === 'ok' && !reportIdentityProblem(arsredovisning)" :company="company" :comparison-ends="comparisonEnds" @review="emit('reviewHistory', $event)" />
       <hr />
 
       <div class="input-section" data-testid="edit-grunduppgifter-logotyp">
