@@ -1018,3 +1018,45 @@ describe("Annual report source workspace",()=>{
     cy.contains("button","För in valda värden").should("be.disabled");
   });
 });
+
+describe("Guided annual report", () => {
+  it("uses the current report to offer a confirmed activity description without overwriting existing text", () => {
+    cy.intercept("POST", "/betalning-preview/scb-lookup/history.php", { documents: [] });
+    cy.visit("/betalning-preview/");
+    cy.viewport(1280, 900);
+    cy.contains("button", "Skapa årsredovisning", { timeout: 30000 }).click();
+    cy.contains("button", "Fyll i själv").click();
+    cy.get('[data-testid="new-arsredovisning-modal-orgnr"] input, input[data-testid="new-arsredovisning-modal-orgnr"]').first().type("556000-0001");
+    cy.contains(".modal.show button", /^Skapa$/).click();
+    cy.get(".modal.show").should("not.exist");
+    cy.get('[data-testid="guided-step"]').should("contain.text", "Steg 1 av 6");
+    cy.get('[data-testid="guide-previous"]').should("be.disabled");
+    cy.get('[data-testid="guide-next"]').click();
+    cy.get('[data-testid="guide-context"]').should("contain.text", "Vad gjorde företaget");
+    cy.get("#guide-activity").type("konsultverksamhet inom IT");
+    cy.get("#guide-municipality").type("Uppsala");
+    cy.get('[data-testid="guide-activity-preview"]').should("have.text", "Bolaget bedriver konsultverksamhet inom IT med säte i Uppsala.");
+    cy.get('[data-testid="guide-apply-activity"]').click();
+    cy.get('[data-testid="guide-context"]').should("contain.text", "Granska verksamhetstexten");
+    cy.get('[data-testid="guide-apply-activity"]').should("not.exist");
+    cy.get('[data-testid="guide-toggle"]').click();
+    cy.get('[data-testid="guided-step"]').should("not.exist");
+    cy.get("#renderer").should("contain.text", "Bolaget bedriver konsultverksamhet inom IT med säte i Uppsala.");
+    cy.get('[data-testid="guide-toggle"]').click();
+    cy.get('[data-testid="guide-next"]').click();
+    cy.get('[data-testid="guided-step"]').should("contain.text", "Steg 3 av 6");
+    cy.get('[data-testid="guide-next"]').click();
+    cy.get('[data-testid="guided-step"]').should("contain.text", "Steg 4 av 6");
+    cy.get('[data-testid="guide-next"]').click();
+    cy.get('[data-testid="guided-step"]').should("contain.text", "Steg 5 av 6");
+    cy.get('[data-testid="guide-context"]').contains("button", "Jag vet inte").click();
+    cy.get('[data-testid="guide-context"]').should("contain.text", "Inga noter läggs till eller tas bort");
+    cy.get('[data-testid="guide-next"]').click();
+    cy.get('[data-testid="guide-context"]').should("contain.text", "Minst en namnuppgift saknas");
+    cy.get('[data-testid="guide-next"]').should("not.exist");
+    cy.get('[data-testid="guide-previous"]').click();
+    cy.get('[data-testid="guided-step"]').should("contain.text", "Steg 5 av 6");
+    cy.contains("a", /^Förvaltningsberättelse$/).click();
+    cy.get('[data-testid="guide-context"]').should("contain.text", "Granska verksamhetstexten");
+  });
+});
