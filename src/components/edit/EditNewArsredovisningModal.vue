@@ -253,13 +253,13 @@ watch(sieFile, () => {
   >
     <div class="limit-width create-report">
       <CommonWizardSteps
-        :steps="['Bokföring', 'Företag']"
+        :steps="['Underlag', 'Företag']"
         :current-step-number="currentStep === 'sie-import' ? 1 : 2"
       />
 
       <template v-if="currentStep === 'sie-import'">
         <h5>Hur vill du börja?</h5>
-        <p>Välj en SIE-fil från ditt bokföringsprogram så fyller vi i resultat, balans och delar av förvaltningsberättelsen.</p>
+        <p>Om du har avslutat årets bokföring kan du exportera en SIE-fil från ditt bokföringsprogram. Vi använder underlaget för att fylla i belopp i årsredovisningen.</p>
         <CommonFileInput
           drag-and-drop-text-override="Dra och släpp din SIE-fil här"
           v-model="sieFile"
@@ -268,7 +268,7 @@ watch(sieFile, () => {
           data-testid="new-arsredovisning-sie-file-input"
           allow-delete
         />
-        <p class="manual-hint"><strong>Ingen SIE-fil?</strong> Välj <strong>Fyll i själv</strong> för att börja med en tom årsredovisning.</p>
+        <p class="manual-hint"><strong>Ingen SIE-fil?</strong> Välj <strong>Fyll i själv</strong> och använd din färdiga resultat- och balansrapport. Du får hjälp med nästa steg.</p>
       </template>
 
       <template v-else>
