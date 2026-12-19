@@ -233,7 +233,7 @@ function reviewHistory(id:string){reviewFilingId.value=id;currentMode.value="for
           <ul><li v-for="tip in guidance[currentMode].help" :key="tip">{{ tip }}</li></ul>
         </details>
         <div class="guide-actions">
-          <button type="button" class="btn btn-outline-primary" data-testid="guide-previous" :disabled="stepIndex === 0" @click="moveStep(-1)">Tillbaka i guiden</button>
+          <button type="button" class="btn btn-outline-primary" data-testid="guide-previous" :disabled="stepIndex === 0" @click="moveStep(-1)">Föregående rapportdel</button>
           <button v-if="stepIndex < steps.length - 1" type="button" class="btn btn-primary" data-testid="guide-next" @click="moveStep(1)">Fortsätt i guiden</button>
           <span v-else class="small">Granska kontrollerna och välj Färdigställ när allt är klart.</span>
         </div>
