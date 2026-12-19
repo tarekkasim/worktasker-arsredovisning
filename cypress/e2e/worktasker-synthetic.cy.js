@@ -813,12 +813,27 @@ describe("Bolagsverket bulk history", () => {
     cy.get("#startdatumNuvarande").then(el=>{
       if(!el.is(":visible"))cy.contains("button",/^Räkenskapsår$/).click();
     });
+    cy.get("#startdatumNuvarande").clear().type("2026-01-01");
+    cy.get("#slutdatumNuvarande").clear().type("2026-12-31");
+    cy.get("#verksamhetsarTidigareAktivt1").uncheck();
+    cy.contains("label", "Föregående räkenskapsår (2025)").should("be.visible");
+    cy.get("#verksamhetsarTidigareAktivt2").check();
+    cy.get("#startdatumTidigare1").should("have.value","2025-01-01");
+    cy.get("#slutdatumTidigare1").should("have.value","2025-12-31");
+    cy.get("#startdatumTidigare2").should("have.value","2024-01-01");
+    cy.get("#startdatumTidigare1").clear().type("2025-02-01");
+    cy.get("#verksamhetsarTidigareAktivt3").check();
+    cy.get("#startdatumTidigare1").should("have.value","2025-02-01");
+    cy.get("#verksamhetsarTidigareAktivt1").uncheck();
     cy.get("#startdatumNuvarande").clear().type("2025-01-01");
     cy.get("#slutdatumNuvarande").clear().type("2025-12-31");
+    cy.contains("label", "Föregående räkenskapsår (2024)").should("be.visible");
+    cy.contains("label", "Räkenskapsåret två år tillbaka (2023)").should("be.visible");
+    cy.contains("label", "Räkenskapsåret tre år tillbaka (2022)").should("be.visible");
     for(let i=1;i<=3;i++){
       cy.get("#verksamhetsarTidigareAktivt"+i).check();
-      cy.get("#startdatumTidigare"+i).clear().type((2025-i)+"-01-01");
-      cy.get("#slutdatumTidigare"+i).clear().type((2025-i)+"-12-31");
+      cy.get("#startdatumTidigare"+i).should("have.value",(2025-i)+"-01-01");
+      cy.get("#slutdatumTidigare"+i).should("have.value",(2025-i)+"-12-31");
     }
     cy.contains("a",/^Förvaltningsberättelse$/).click();
     cy.get('[data-testid="bv-comparison"]').then(el=>{
