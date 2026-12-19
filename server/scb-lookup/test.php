@@ -110,6 +110,11 @@ if (class_exists('ZipArchive')) {
         $zip->close();
         check(wt_bv_comparison_zip(file_get_contents($tmp),sys_get_temp_dir(),'5560000001','2024-01-01','2024-12-31','SEK')===$expected);
         check($zip->open($tmp)===true);
+        $audit=str_replace('gaap/k2/risbs/2017-09-30/se-k2-risbs-2017-09-30.xsd','ar/rar/2017-09-30/se-ar-rar-2017-09-30.xsd',$fixture);
+        $zip->addFromString('audit.xhtml',$audit);
+        $zip->close();
+        check(wt_bv_comparison_zip(file_get_contents($tmp),sys_get_temp_dir(),'5560000001','2024-01-01','2024-12-31','SEK')===$expected);
+        check($zip->open($tmp)===true);
         $zip->addFromString('other.xhtml',$fixture);
         $zip->close();
         check(wt_bv_comparison_zip(file_get_contents($tmp),sys_get_temp_dir(),'5560000001','2024-01-01','2024-12-31','SEK')===null);
@@ -169,6 +174,11 @@ $conflicting=str_replace('</html>','<ix:nonNumeric name="base:AllmantVerksamhete
 check(!isset($reuse($conflicting)['texts']['AllmantVerksamheten']));
 $modern=str_replace(['gaap/k2/risbs/2017-09-30/se-k2-risbs-2017-09-30.xsd','gen-base/2017-09-30'],['gaap/k2-all/ab/risbs/2024-09-12/se-k2-ab-risbs-2024-09-12.xsd','gen-base/2021-10-31'],$reuseFixture);
 check($reuse($modern)===$reused);
+$k3=str_replace(['gaap/k2/risbs/2017-09-30/se-k2-risbs-2017-09-30.xsd','gen-base/2017-09-30','format="ixt:numspacecomma">45,25'],['gaap/k3/risbs/2021-10-31/se-k3-risbs-2021-10-31.xsd','gen-base/2021-10-31','format="ixt:numcomma">45,25'],$reuseFixture);
+$k3Result=$reuse($k3);
+check($k3Result!==null&&$k3Result['framework']==='K3'&&$k3Result['values']['Soliditet']==='45.25');
+check($k3Result['checks']===[]&&array_keys($k3Result['texts'])===['AllmantVerksamheten']);
+check($reuse($k3,'5560000019')===null);
 echo "Historical narrative, balance checks and K2 reuse safety passed\n";
 
 $noteFixture=str_replace('</html>','

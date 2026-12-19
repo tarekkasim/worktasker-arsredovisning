@@ -30,6 +30,9 @@ function wt_bv_comparison_number(DOMElement $n, bool $percent): ?string {
         if ($parts[1]==='numspacecomma') {
             if (!preg_match('/^(?:[0-9]+|[0-9]{1,3}(?:[ \x{00a0}\x{202f}][0-9]{3})+)(?:,[0-9]+)?$/uD',$raw)) return null;
             $raw=str_replace([' ', "\u{00a0}", "\u{202f}", ','],['','','','.'],$raw);
+        } elseif ($parts[1]==='numcomma') {
+            if (!preg_match('/^[0-9]+(?:,[0-9]+)?$/D',$raw)) return null;
+            $raw=str_replace(',','.',$raw);
         } elseif ($parts[1]==='numdotdecimal') {
             if (!preg_match('/^[0-9]+(?:\.[0-9]+)?$/D',$raw)) return null;
         } else return null;
@@ -88,7 +91,7 @@ function wt_bv_narrative_text(DOMElement $fact): ?string {
     return $text===''||strlen($text)>12000?null:$text;
 }
 
-// The selected filing must be K2, for exactly the requested legal entity and
+// K2 and the explicitly supported K3 standalone entry point, for exactly the requested legal entity and
 // reporting period. Unit, QName namespaces and context are checked, not prefixes.
 function wt_bv_comparison_xml(string $xml,string $org,string $start,string $end,string $currency,bool $reuse=false): ?array {
     if (!class_exists('DOMDocument') || strlen($xml)>4000000 || str_contains($xml,"\0") ||
@@ -101,18 +104,23 @@ function wt_bv_comparison_xml(string $xml,string $org,string $start,string $end,
         $x=new DOMXPath($d);
         $x->registerNamespace('xbrli',WT_BV_XBRLI);
         $x->registerNamespace('link','http://www.xbrl.org/2003/linkbase');
-        $version=null;
+        $version=null;$framework=null;$coa=false;
         foreach ($x->query('//link:schemaRef') as $schema) {
             $href=$schema->getAttributeNS('http://www.w3.org/1999/xlink','href');
             if (preg_match('~^https?://xbrl\.taxonomier\.se/se/fr/gaap/k2/(risbs|risab|raibs|raiab|full|rcoa)/(2017-09-30|2021-10-31)/se-k2-\1-\2\.xsd$~D',$href,$m)) {
-                if ($version!==null && $version!==$m[2]) return null;
-                $version=$m[2];
+                if (($framework!==null&&$framework!=='K2')||($version!==null && $version!==$m[2])) return null;
+                $version=$m[2];$framework='K2';
             } elseif (preg_match('~^https?://xbrl\.taxonomier\.se/se/fr/gaap/k2-all/ab/(risbs|risab|raibs|raiab)/2024-09-12/se-k2-ab-\1-2024-09-12\.xsd$~D',$href)) {
-                if ($version!==null && $version!=='2024-09-12') return null;
-                $version='2024-09-12';
+                if (($framework!==null&&$framework!=='K2')||($version!==null && $version!=='2024-09-12')) return null;
+                $version='2024-09-12';$framework='K2';
+            } elseif (preg_match('~^https?://xbrl\.taxonomier\.se/se/fr/gaap/k3/risbs/2021-10-31/se-k3-risbs-2021-10-31\.xsd$~D',$href)) {
+                if (($framework!==null&&$framework!=='K3')||($version!==null&&$version!=='2021-10-31')) return null;
+                $version='2021-10-31';$framework='K3';
+            } elseif (preg_match('~^https?://xbrl\.taxonomier\.se/se/fr/gaap/coa/rplc/2020-12-01/se-coa-rplc-2020-12-01\.xsd$~D',$href)) {
+                $coa=true;
             } elseif (!preg_match('~^https?://xbrl\.taxonomier\.se/se/fr/misc/race/(2017-09-30|2021-10-31)/se-misc-race-\1\.xsd$~D',$href)) return null;
         }
-        if ($version===null) return null;
+        if ($version===null||($coa&&$framework!=='K3')) return null;
         $conceptNamespace='http://www.taxonomier.se/se/fr/gen-base/'.($version==='2024-09-12'?'2021-10-31':$version);
         $contexts=[];$seen=[];
         foreach ($x->query('//xbrli:context') as $context) {
@@ -144,7 +152,7 @@ function wt_bv_comparison_xml(string $xml,string $org,string $start,string $end,
         foreach ($x->query('//*[local-name()="nonFraction"]') as $fact) {
             if (!$fact instanceof DOMElement||!in_array($fact->namespaceURI,WT_BV_IX,true)) continue;
             $q=wt_bv_comparison_qname($fact,$fact->getAttribute('name'));
-            if ($q===null||$q[0]!==$conceptNamespace||!in_array($q[1],$reuse?array_merge(WT_BV_METRICS,WT_BV_CHECKS):WT_BV_METRICS,true)) continue;
+            if ($q===null||$q[0]!==$conceptNamespace||!in_array($q[1],$reuse?array_merge(WT_BV_METRICS,$framework==='K2'?WT_BV_CHECKS:['Tillgangar']):WT_BV_METRICS,true)) continue;
             $metric=$q[1];$percent=$metric==='Soliditet';
             if (($contexts[$fact->getAttribute('contextRef')]??null)!==(($percent||in_array($metric,['Tillgangar','EgetKapital','EgetKapitalSkulder'],true))?'instant':'duration')) continue;
             $unit=$units[$fact->getAttribute('unitRef')]??null;
@@ -160,15 +168,30 @@ function wt_bv_comparison_xml(string $xml,string $org,string $start,string $end,
         foreach ($x->query('//*[local-name()="nonNumeric"]') as $fact) {
             if (!$fact instanceof DOMElement||!in_array($fact->namespaceURI,WT_BV_IX,true)) continue;
             $q=wt_bv_comparison_qname($fact,$fact->getAttribute('name'));
-            if ($q===null||$q[0]!==$conceptNamespace||!in_array($q[1],WT_BV_TEXTS,true)||
+            if ($q===null||$q[0]!==$conceptNamespace||!in_array($q[1],$framework==='K2'?WT_BV_TEXTS:['AllmantVerksamheten'],true)||
                 ($contexts[$fact->getAttribute('contextRef')]??null)!=='duration') continue;
             $key=$q[1];$value=wt_bv_narrative_text($fact);
             if ($value===null||(isset($texts[$key])&&$texts[$key]!==$value)) {$invalidTexts[$key]=true;continue;}
             $texts[$key]=$value;
         }
-        return ['values'=>array_intersect_key($values,array_flip(array_merge(WT_BV_METRICS,['Tillgangar']))),
-            'checks'=>array_intersect_key($values,array_flip(WT_BV_CHECKS)),
+        return ($framework==='K3'?['framework'=>'K3']:[])+['values'=>array_intersect_key($values,array_flip(array_merge(WT_BV_METRICS,['Tillgangar']))),
+            'checks'=>$framework==='K2'?array_intersect_key($values,array_flip(WT_BV_CHECKS)):[],
             'texts'=>array_diff_key($texts,$invalidTexts)];
+    } finally {libxml_clear_errors();libxml_use_internal_errors($old);}
+}
+
+// Ignore only an independently classified revision report, never a second
+// annual report or an unrecognized XHTML document.
+function wt_bv_audit_xml(string $xml): bool {
+    if (str_contains($xml,"\0")||stripos($xml,'<!DOCTYPE')!==false||stripos($xml,'<!ENTITY')!==false) return false;
+    $old=libxml_use_internal_errors(true);
+    try {
+        $d=new DOMDocument();
+        if (!$d->loadXML($xml,LIBXML_NONET|LIBXML_NOERROR|LIBXML_NOWARNING)||$d->doctype!==null) return false;
+        $x=new DOMXPath($d);
+        $x->registerNamespace('link','http://www.xbrl.org/2003/linkbase');
+        $refs=$x->query('//link:schemaRef');
+        return $refs->length===1 && preg_match('~^https?://xbrl\.taxonomier\.se/se/fr/ar/rar/2017-09-30/se-ar-rar-2017-09-30\.xsd$~D',$refs->item(0)->getAttributeNS('http://www.w3.org/1999/xlink','href'))===1;
     } finally {libxml_clear_errors();libxml_use_internal_errors($old);}
 }
 
@@ -186,17 +209,20 @@ function wt_bv_comparison_zip(string $raw,string $private,string $org,string $st
         if ($zip->open($tmp)!==true) return null;
         try {
             if ($zip->numFiles>30) return null;
-            $selected=null;
+            $selected=null;$total=0;
             for ($i=0;$i<$zip->numFiles;$i++) {
                 $stat=$zip->statIndex($i);
                 if (!is_array($stat)||!is_string($stat['name']??null)) return null;
                 if (!preg_match('/\.(?:xhtml|html|htm)$/iD',$stat['name'])) continue;
-                if ($selected!==null||$stat['size']<1||$stat['size']>4000000) return null;
-                $selected=$i;
+                if ($stat['size']<1||$stat['size']>4000000||($total+=$stat['size'])>8000000) return null;
+                $xml=$zip->getFromIndex($i,4000000);
+                if (!is_string($xml)||strlen($xml)!==$stat['size']) return null;
+                if (wt_bv_audit_xml($xml)) continue;
+                $data=wt_bv_comparison_xml($xml,$org,$start,$end,$currency,$reuse);
+                if ($data===null||$selected!==null) return null;
+                $selected=$data;
             }
-            if ($selected===null) return null;
-            $xml=$zip->getFromIndex($selected,4000000);
-            return is_string($xml)?wt_bv_comparison_xml($xml,$org,$start,$end,$currency,$reuse):null;
+            return $selected;
         } finally {$zip->close();}
     } finally {unlink($tmp);}
 }
