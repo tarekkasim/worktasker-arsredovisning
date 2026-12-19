@@ -77,7 +77,7 @@ async function run(action: "list"|"download", filing?: Filing) {
   const timeout=window.setTimeout(()=>controller.abort(),action==="list"?20000:40000);
   busy.value=true;
   message.value="";
-  if (action==="list") { requested.value=false; filings.value=[]; }
+  // Keep the previous verified list until a successful refresh replaces it.
   try {
     const response=await fetch(new URL("scb-lookup/history.php",window.location.href),{
       method:"POST", headers:{"Content-Type":"application/json"},
@@ -148,11 +148,11 @@ async function run(action: "list"|"download", filing?: Filing) {
       <input id="bv-pdf-file" ref="pdfInput" class="form-control" type="file" accept=".pdf,application/pdf" :disabled="!valid||pdfBusy" @change="choosePdf">
       <p v-if="pdfMessage" class="small mt-2 mb-1" role="status">{{ pdfMessage }}</p>
       <div v-if="pdfReference" class="d-flex flex-wrap align-items-center gap-2 mt-2">
-        <span class="text-break small">{{ pdfReference.name }} · {{ pdfReference.pages }} sidor</span>
+        <span class="text-break small">{{ pdfReference.name }} · {{ pdfReference.pages }} {{ pdfReference.pages===1?"sida":"sidor" }}</span>
         <a class="btn btn-outline-primary btn-sm" :href="pdfReference.url" target="_blank" rel="noopener noreferrer">Öppna PDF</a>
         <button class="btn btn-outline-secondary btn-sm" type="button" @click="clearPdf">Ta bort underlag</button>
       </div>
-      <p class="small mt-3 mb-0">Saknar du dokumentet? <a href="https://bolagsverket.se/sokforetagsinformation" target="_blank" rel="noopener noreferrer">Sök hos Bolagsverket</a>.</p>
+      <p class="small mt-3 mb-0">Saknar du dokumentet? <a href="https://bolagsverket.se/apierochoppnadata/nedladdningsbarafiler.2517.html" target="_blank" rel="noopener noreferrer">Bolagsverkets kostnadsfria dokumentarkiv</a> eller <a href="https://bolagsverket.se/sokforetagsinformation" target="_blank" rel="noopener noreferrer">Sök företagsinformation</a>.</p>
     </section>
   </div>
 </template>
