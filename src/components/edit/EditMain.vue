@@ -4,7 +4,10 @@
  * Hanterar navigering mellan olika delar av årsredovisningen samt import och export av data.
  */
 
-import type { Arsredovisning } from "@/model/arsredovisning/Arsredovisning.ts";
+import { type Arsredovisning, reportIdentityProblem, normalizedReportOrganisation } from "@/model/arsredovisning/Arsredovisning.ts";
+import { isBeloppradString } from "@/model/arsredovisning/beloppradtyper/BeloppradString.ts";
+import { verifiedCompany } from "@/util/companyLookup.ts";
+import { reportChecks } from "@/util/reportChecks.ts";
 import SieOpeningReconciliation from "@/components/edit/sections/SieOpeningReconciliation.vue";
 import EditResultatrakning from "@/components/edit/sections/EditResultatrakning.vue";
 import EditBalansrakning from "@/components/edit/sections/EditBalansrakning.vue";
@@ -38,6 +41,48 @@ const currentMode: Ref<Mode> = ref("grunduppgifter");
 const guided = ref(true);
 const steps: Mode[] = ["grunduppgifter", "forvaltningsberattelse", "resultatrakning", "balansrakning", "noter", "underskrifter"];
 const stepIndex = computed(() => steps.indexOf(currentMode.value));
+const report = computed(() => arsredovisning.value);
+const identityWarning = computed(() => reportIdentityProblem(report.value, true));
+const company = computed(() => !identityWarning.value
+  ? verifiedCompany(report.value.companyLookup, normalizedReportOrganisation(report.value.foretagsinformation.organisationsnummer))
+  : null);
+const previousEnd = computed(() => report.value.verksamhetsarTidigare[0]?.slutdatum);
+const previousFiling = computed(() => company.value?.documents?.some(document => document.periodEnd === previousEnd.value));
+const activityRow = computed(() => report.value.forvaltningsberattelse.find(row =>
+  row.taxonomyItemName === "se-gen-base:AllmantVerksamheten" && isBeloppradString(row)));
+const missingActivity = computed(() => {
+  const row = activityRow.value;
+  return !!row && isBeloppradString(row) && !row.text?.trim();
+});
+const activity = ref("");
+const municipality = ref("");
+const activityPreview = computed(() => {
+  const a = activity.value.trim().replace(/[.]+$/, "");
+  const m = municipality.value.trim().replace(/[.]+$/, "");
+  if (!a || !m || /[<>\[\]{}]/.test(a + m)) return "";
+  return "Bolaget bedriver " + a + " med säte i " + m + ".";
+});
+function applyActivity() {
+  const row = activityRow.value;
+  if (!identityWarning.value && missingActivity.value && row && isBeloppradString(row) && activityPreview.value)
+    row.text = activityPreview.value;
+}
+const currentIssues = computed(() => {
+  const prefixes: Partial<Record<Mode, string[]>> = {
+    resultatrakning: ["Resultaträkningen"],
+    balansrakning: ["Balansräkningen"],
+    forvaltningsberattelse: ["Resultatdisposition:"],
+  };
+  return reportChecks(report.value).filter(issue => prefixes[currentMode.value]?.some(prefix => issue.startsWith(prefix)));
+});
+const missingSigners = computed(() => !report.value.redovisningsinformation.underskrifter.length ||
+  report.value.redovisningsinformation.underskrifter.some(person => !person.tilltalsnamn?.trim() || !person.efternamn?.trim()));
+const notesQuestion = ref<"idle" | "changed" | "unchanged" | "unsure">("idle");
+watch(() => [report.value.id, report.value.foretagsinformation.organisationsnummer], () => {
+  activity.value = "";
+  municipality.value = "";
+  notesQuestion.value = "idle";
+});
 const guidance: Record<Mode, { title: string; instruction: string; help: string[] }> = {
   grunduppgifter: {
     title: "Kontrollera vilket företag och år det gäller",
@@ -138,13 +183,58 @@ function reviewHistory(id:string){reviewFilingId.value=id;currentMode.value="for
         <progress :value="stepIndex + 1" :max="steps.length" aria-label="Aktuellt steg i guiden"></progress>
         <h2 id="guided-step-title">{{ guidance[currentMode].title }}</h2>
         <p>{{ guidance[currentMode].instruction }}</p>
+        <div class="guide-context" data-testid="guide-context">
+          <p v-if="identityWarning" role="status"><strong>Kontrollera företagsidentiteten först.</strong> {{ identityWarning }}</p>
+          <template v-else-if="currentMode === 'grunduppgifter'">
+            <p v-if="!report.foretagsinformation.foretagsnamn.trim()"><strong>Vad heter ditt företag?</strong> Ange organisationsnumret under Företagsinformation och hämta företagsuppgifter, eller fyll i namnet själv.</p>
+            <p v-else><strong>Är det här rätt företag?</strong> {{ report.foretagsinformation.foretagsnamn }}. Kontrollera perioden {{ report.verksamhetsarNuvarande.startdatum }} – {{ report.verksamhetsarNuvarande.slutdatum }}.</p>
+            <p v-if="previousFiling">En digital rapport för närmast föregående räkenskapsår finns i den hämtade historiken. Granska den innan du återanvänder uppgifter.</p>
+            <p v-else-if="company?.documents != null && previousEnd">Ingen digital rapport med slutdatum {{ previousEnd }} hittades i den hämtade historiken. Använd tidigare års egna underlag om rapporten saknas.</p>
+          </template>
+          <template v-else-if="currentMode === 'forvaltningsberattelse'">
+            <template v-if="missingActivity">
+              <p><strong>Vad gjorde företaget under räkenskapsåret?</strong> Svara med egna ord så får du en grundtext att kontrollera och komplettera.</p>
+              <p v-if="company?.activity">Det finns en registrerad verksamhetsbeskrivning från Bolagsverket under Verksamheten. Använd den bara om den beskriver årets faktiska verksamhet.</p>
+              <label for="guide-activity" class="form-label">Vad bedriver bolaget för verksamhet?</label>
+              <input id="guide-activity" v-model="activity" maxlength="400" class="form-control mb-2" placeholder="Exempel: konsultverksamhet inom IT" />
+              <label for="guide-municipality" class="form-label">I vilken kommun har bolaget sitt registrerade säte?</label>
+              <input id="guide-municipality" v-model="municipality" maxlength="100" class="form-control mb-2" placeholder="Kommunens namn" />
+              <div v-if="activityPreview" class="guide-draft">
+                <p data-testid="guide-activity-preview">{{ activityPreview }}</p>
+                <button type="button" class="btn btn-outline-primary btn-sm" data-testid="guide-apply-activity" @click="applyActivity">Använd min beskrivning</button>
+              </div>
+            </template>
+            <p v-else><strong>Granska verksamhetstexten.</strong> Beskriver den fortfarande vad bolaget gjorde under året, och innehåller den rätt säte? Uppdatera i Verksamheten vid behov. Inget skrivs över av guiden.</p>
+          </template>
+          <template v-else-if="currentMode === 'resultatrakning' || currentMode === 'balansrakning'">
+            <p v-if="currentIssues.length"><strong>Vad behöver kontrolleras?</strong> Vi har hittat uppgifter som behöver granskas mot dina bokslutsunderlag.</p>
+            <p v-else><strong>Stämmer beloppen mot bokslutet?</strong> Jämför både årets och föregående års siffror. Inga avvikelser i dessa delkontroller är inte ett fullständigt godkännande.</p>
+          </template>
+          <template v-else-if="currentMode === 'noter'">
+            <fieldset>
+              <legend class="guide-question">Har något förändrats sedan förra årsredovisningen?</legend>
+              <div class="guide-choice">
+                <button v-for="choice in (['changed', 'unchanged', 'unsure'] as const)" :key="choice" type="button" :aria-pressed="notesQuestion === choice" :class="['btn btn-sm', notesQuestion === choice ? 'btn-primary' : 'btn-outline-primary']" @click="notesQuestion = choice">{{ choice === 'changed' ? 'Ja' : choice === 'unchanged' ? 'Nej' : 'Jag vet inte' }}</button>
+              </div>
+              <p v-if="notesQuestion === 'changed'" class="mt-2">Kontrollera nya eller förändrade poster, exempelvis inventarier, lån och redovisningsprinciper. Justera motsvarande noter.</p>
+              <p v-else-if="notesQuestion === 'unchanged'" class="mt-2">Granska ändå varje relevant not, årets belopp och jämförelsetal. Tidigare text får inte återanvändas okritiskt.</p>
+              <p v-else-if="notesQuestion === 'unsure'" class="mt-2">Jämför balansräkningen och tidigare noter, om de finns, med årets bokslut. Kontrollera oklarheter med en redovisningskunnig person.</p>
+              <small>Svaren här är endast vägledning. Inga noter läggs till eller tas bort automatiskt.</small>
+            </fieldset>
+          </template>
+          <template v-else-if="currentMode === 'underskrifter'">
+            <p v-if="missingSigners"><strong>Vilka ska skriva under?</strong> Minst en namnuppgift saknas. Kontrollera vilka som faktiskt ska underteckna för företaget och fyll i dem under Underskrifter.</p>
+            <p v-else><strong>Kontrollera personerna och datumen.</strong> Namn finns ifyllda, men det betyder inte att personernas behörighet har verifierats.</p>
+          </template>
+          <ul v-if="currentIssues.length && !identityWarning" class="guide-issues"><li v-for="issue in currentIssues" :key="issue">{{ issue }}</li></ul>
+        </div>
         <details :key="currentMode" class="guide-help">
           <summary>Jag är osäker – visa exempel och hjälp</summary>
           <ul><li v-for="tip in guidance[currentMode].help" :key="tip">{{ tip }}</li></ul>
         </details>
         <div class="guide-actions">
-          <button type="button" class="btn btn-outline-primary" data-testid="guide-previous" :disabled="stepIndex === 0" @click="moveStep(-1)">Föregående</button>
-          <button v-if="stepIndex < steps.length - 1" type="button" class="btn btn-primary" data-testid="guide-next" @click="moveStep(1)">Nästa steg</button>
+          <button type="button" class="btn btn-outline-primary" data-testid="guide-previous" :disabled="stepIndex === 0" @click="moveStep(-1)">Tillbaka i guiden</button>
+          <button v-if="stepIndex < steps.length - 1" type="button" class="btn btn-primary" data-testid="guide-next" @click="moveStep(1)">Fortsätt i guiden</button>
           <span v-else class="small">Granska kontrollerna och välj Färdigställ när allt är klart.</span>
         </div>
         <p class="guide-note">Du kan gå tillbaka när du vill. Nästa steg innebär inte att uppgifterna godkänts.</p>
@@ -182,6 +272,12 @@ function reviewHistory(id:string){reviewFilingId.value=id;currentMode.value="for
 .guided-step progress { display:block; width:100%; height:.45rem; margin:.45rem 0 .85rem; accent-color:#185ac4; }
 .guided-step h2 { font-size:1.25rem; line-height:1.25; margin:0 0 .5rem; }
 .guided-step p { font-size:.93rem; margin:0 0 .75rem; }
+.guide-context { background:white; border:1px solid #d5e2ef; border-radius:8px; padding:.75rem; margin-bottom:.65rem; }
+.guide-context p:last-child { margin-bottom:0; }
+.guide-question { font-size:.94rem; font-weight:600; }
+.guide-choice { display:flex; flex-wrap:wrap; gap:.35rem; }
+.guide-draft { border-left:3px solid #185ac4; padding:.65rem; background:#f4f8fc; }
+.guide-issues { font-size:.85rem; margin:.5rem 0 0; padding-left:1.2rem; }
 .guide-help { background:#fff; border:1px solid #d5e2ef; border-radius:8px; padding:.7rem; font-size:.9rem; }
 .guide-help summary { color:#18478c; font-weight:600; cursor:pointer; }
 .guide-help ul { margin:.6rem 0 0; padding-left:1.2rem; }
