@@ -5,6 +5,7 @@
  */
 
 import type { Arsredovisning } from "@/model/arsredovisning/Arsredovisning.ts";
+import SieOpeningReconciliation from "@/components/edit/sections/SieOpeningReconciliation.vue";
 import EditResultatrakning from "@/components/edit/sections/EditResultatrakning.vue";
 import EditBalansrakning from "@/components/edit/sections/EditBalansrakning.vue";
 import { type Ref, ref } from "vue";
@@ -58,6 +59,7 @@ const currentMode: Ref<Mode> = ref("grunduppgifter");
     class="editor-container"
   >
     <div class="editor">
+      <SieOpeningReconciliation :report="arsredovisning" />
       <Suspense v-if="currentMode === 'grunduppgifter'">
         <EditGrunduppgifter v-model:arsredovisning="arsredovisning" />
       </Suspense>

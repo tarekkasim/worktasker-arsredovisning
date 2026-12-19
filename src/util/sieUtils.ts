@@ -1,4 +1,6 @@
 import Decimal from "decimal.js";
+import { readSieOpeningBalance } from "@/util/sieOpeningBalance.ts";
+import { REDOVISNINGSVALUTOR } from "@/data/redovisningsvalutor.ts";
 import { getTaxonomyManager, TaxonomyManager } from "@/util/TaxonomyManager.ts";
 import type { TaxonomyItemId } from "@/data/taxonomy/k2/2021-10-31/taxonomyItemIds";
 import type { Arsredovisning } from "@/model/arsredovisning/Arsredovisning.ts";
@@ -53,6 +55,14 @@ export async function mapSieFileIntoArsredovisning(
   messageCallback: (message: string) => void = alert,
 ) {
   const { values: parseResult, orgnr } = parseSieFile(sieFileText);
+  const opening = readSieOpeningBalance(sieFileText);
+  arsredovisning.sieOpeningBalance = opening;
+  if (opening.status === "ready") {
+    // Bind the new report to the explicit periods and currency in the imported file.
+    arsredovisning.verksamhetsarNuvarande = { ...opening.current };
+    arsredovisning.verksamhetsarTidigare = [{ ...opening.previous }];
+    arsredovisning.redovisningsinformation.redovisningsvaluta = REDOVISNINGSVALUTOR.find(v => v.kod === opening.currency)!;
+  }
 
   // Fyll i organisationsnummer om det finns i SIE-filen (#ORGNR-taggen)
   if (orgnr) {
