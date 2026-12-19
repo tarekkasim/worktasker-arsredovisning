@@ -4,7 +4,7 @@
  * Hanterar information som företagsnamn, organisationsnummer, författare, redovisningsvaluta och räkenskapsår.
  */
 
-import { type Arsredovisning, reportIdentityProblem } from "@/model/arsredovisning/Arsredovisning.ts";
+import { type Arsredovisning, type Verksamhetsar, reportIdentityProblem } from "@/model/arsredovisning/Arsredovisning.ts";
 import { REDOVISNINGSVALUTOR } from "@/data/redovisningsvalutor.ts";
 import { AVGIVANDE_TYPER } from "@/data/avgivande.ts";
 import BolagsverketHistory from "@/components/edit/sections/BolagsverketHistory.vue";
@@ -28,6 +28,84 @@ const comparisonEnds = computed(()=>arsredovisning.value.verksamhetsarTidigare.s
   .filter(p=>/^\d{4}-\d{2}-\d{2}$/.test(p.startdatum)&&/^\d{4}-\d{2}-\d{2}$/.test(p.slutdatum)&&p.startdatum<=p.slutdatum&&p.slutdatum<arsredovisning.value.verksamhetsarNuvarande.startdatum)
   .map(p=>p.slutdatum));
 const maxLogoSizeKB = 512;
+
+// Suggest contiguous periods of twelve months, never replace an existing period.
+// A company may have shortened/extended financial years; the dates remain editable.
+function utcDate(value: string): Date | null {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return null;
+  const date = new Date(value + "T00:00:00Z");
+  return Number.isFinite(date.getTime()) && date.toISOString().slice(0, 10) === value
+    ? date : null;
+}
+
+function previousPeriod(nextStart: string): Verksamhetsar | null {
+  const next = utcDate(nextStart);
+  if (!next || next.getUTCFullYear() < 1901) return null;
+  const year = next.getUTCFullYear() - 1;
+  const month = next.getUTCMonth();
+  const day = Math.min(next.getUTCDate(), new Date(Date.UTC(year, month + 1, 0)).getUTCDate());
+  const start = new Date(Date.UTC(year, month, day));
+  const end = new Date(next.getTime() - 86400000);
+  return { startdatum: start.toISOString().slice(0, 10), slutdatum: end.toISOString().slice(0, 10) };
+}
+
+function suggestedPeriod(i: number): Verksamhetsar | null {
+  let nextStart = arsredovisning.value.verksamhetsarNuvarande.startdatum;
+  for (let j = 0; j < i; j++) {
+    const existing = arsredovisning.value.verksamhetsarTidigare[j];
+    const period = existing ?? previousPeriod(nextStart);
+    if (!period || !utcDate(period.startdatum) || !utcDate(period.slutdatum) ||
+        period.startdatum > period.slutdatum || period.slutdatum >= nextStart) return null;
+    if (j === i - 1) return period;
+    nextStart = period.startdatum;
+  }
+  return null;
+}
+
+function isLegacyPlaceholder(period: Verksamhetsar | undefined): boolean {
+  return period?.startdatum === "2000-01-01" && period.slutdatum === "2000-12-31";
+}
+
+function placeholderSuggestion(i: number): Verksamhetsar | null {
+  const periods = arsredovisning.value.verksamhetsarTidigare;
+  if (!isLegacyPlaceholder(periods[i - 1])) return null;
+  const next = i === 1 ? arsredovisning.value.verksamhetsarNuvarande : suggestedPeriod(i - 1);
+  if (!next || isLegacyPlaceholder(next)) return null;
+  const proposal = previousPeriod(next.startdatum);
+  const older = periods[i];
+  if (!proposal || (older && !isLegacyPlaceholder(older) && older.slutdatum >= proposal.startdatum)) return null;
+  return proposal;
+}
+
+function repairPlaceholder(i: number) {
+  const proposal = placeholderSuggestion(i);
+  if (proposal) arsredovisning.value.verksamhetsarTidigare[i - 1] = proposal;
+}
+
+function periodLabel(i: number): string {
+  if (isLegacyPlaceholder(arsredovisning.value.verksamhetsarTidigare[i - 1])) return "datum behöver kontrolleras";
+  const period = suggestedPeriod(i);
+  if (!period) return "";
+  const start = period.startdatum.slice(0, 4), end = period.slutdatum.slice(0, 4);
+  return start === end ? start : start + "–" + end;
+}
+
+function togglePrevious(i: number, event: Event) {
+  const input = event.target as HTMLInputElement | null;
+  if (!input) return;
+  const periods = arsredovisning.value.verksamhetsarTidigare;
+  if (!input.checked) {
+    periods.length = Math.min(periods.length, i - 1);
+    return;
+  }
+  const additions: Verksamhetsar[] = [];
+  for (let j = periods.length + 1; j <= i; j++) {
+    const period = suggestedPeriod(j);
+    if (!period) { input.checked = false; return; }
+    additions.push(period);
+  }
+  periods.push(...additions);
+}
 
 const orgnrValidationStatus = ref<OrgnrValidationStatus>("awaiting_input");
 const lookupBusy = ref(false);
@@ -89,6 +167,7 @@ function onLogoFilePicked(file: File) {
       title="Företagsinformation"
       :initially-open="true"
     >
+      <p class="mb-3">Ange organisationsnumret och välj Hämta företagsuppgifter, så hjälper vi dig fylla i företagsnamnet och hitta tidigare årsredovisningar.</p>
       <div class="input-section">
         <label class="form-label" for="foretagsnamn">Företagsnamn:</label>
         <input
@@ -233,10 +312,11 @@ function onLogoFilePicked(file: File) {
       id="grunduppgifter-accordion-rakenskapsar"
       title="Räkenskapsår"
     >
+      <p class="mb-3">Välj perioden som årsredovisningen ska gälla. För ett företag med kalenderår är det 1 januari till 31 december. Ändra datumen om företaget har brutet eller förlängt räkenskapsår.</p>
       <div data-testid="edit-grunduppgifter-rakenskapsar-nuvarande">
         <div class="input-section">
           <label class="form-label" for="startdatumNuvarande">
-            Startdatum räkenskapsår för årsredovisningen:
+            Från och med (aktuellt räkenskapsår):
           </label>
           <input
             id="startdatumNuvarande"
@@ -248,7 +328,7 @@ function onLogoFilePicked(file: File) {
         </div>
         <div class="input-section">
           <label class="form-label" for="slutdatumNuvarande"
-            >Slutdatum räkenskapsår för årsredovisningen:</label
+            >Till och med (aktuellt räkenskapsår):</label
           >
           <input
             id="slutdatumNuvarande"
@@ -259,50 +339,43 @@ function onLogoFilePicked(file: File) {
         </div>
       </div>
 
+      <hr />
+      <h3 class="h5">Tidigare räkenskapsår</h3>
+      <p class="mb-2">Ta med de tidigare räkenskapsår företaget har haft (upp till tre). Om du väljer ett äldre år tas även åren däremellan med. Datumen föreslås automatiskt och kan ändras. Kontrollera dem mot företagets tidigare årsredovisningar.</p>
+      <p class="small text-muted mb-3">Digitala årsredovisningar kan användas som underlag för nyckeltal under Förvaltningsberättelse. Saknas en digital rapport kan du fylla i uppgifterna där själv. Första räkenskapsåret? Då behöver du inte välja några tidigare år.</p>
       <div
         v-for="i in 3"
         :key="`rakenskapsar-${i}`"
         :data-testid="`edit-grunduppgifter-rakenskapsar-nuvarande-${i}`"
         class="input-section"
       >
-        <hr />
-
         <div class="form-check input-section">
           <input
             :id="`verksamhetsarTidigareAktivt${i}`"
             :checked="arsredovisning.verksamhetsarTidigare[i - 1] != null"
+            :disabled="arsredovisning.verksamhetsarTidigare[i - 1] == null && !suggestedPeriod(i)"
             class="form-check-input"
             type="checkbox"
-            @change="
-              (event: Event) => {
-                if (event.target) {
-                  if ((<HTMLInputElement>event.target).checked) {
-                    while (arsredovisning.verksamhetsarTidigare.length < i) {
-                      arsredovisning.verksamhetsarTidigare.push({
-                        startdatum: '2000-01-01',
-                        slutdatum: '2000-12-31',
-                      });
-                    }
-                  } else {
-                    arsredovisning.verksamhetsarTidigare.length = i - 1;
-                  }
-                }
-              }
-            "
+            @change="togglePrevious(i, $event)"
           />
           <label
             :for="`verksamhetsarTidigareAktivt${i}`"
-            class="form-check-label"
+            class="form-check-label fw-semibold"
           >
-            Verksamheten existerade {{ i }} år före årsredovisningens
-            räkenskapsår
+            {{ i === 1 ? "Föregående räkenskapsår" : i === 2 ? "Räkenskapsåret två år tillbaka" : "Räkenskapsåret tre år tillbaka" }}<span v-if="periodLabel(i)"> ({{ periodLabel(i) }})</span>
           </label>
+          <p v-if="i === 1 && !suggestedPeriod(i) && !arsredovisning.verksamhetsarTidigare.length" class="small text-muted mb-0">Ange startdatum för aktuellt räkenskapsår först.</p>
         </div>
         <template v-if="arsredovisning.verksamhetsarTidigare.length > i - 1">
+          <div v-if="isLegacyPlaceholder(arsredovisning.verksamhetsarTidigare[i - 1])" class="alert alert-warning py-2 small" role="status">
+            Tidigare standarddatum (år 2000). Rätta datumen så att rätt jämförelseår visas.
+            <button v-if="placeholderSuggestion(i)" type="button" class="btn btn-sm btn-outline-primary d-block mt-2" :data-testid="`repair-previous-period-${i}`" @click="repairPlaceholder(i)">
+              Använd föreslagna datum: {{ placeholderSuggestion(i)?.startdatum }} – {{ placeholderSuggestion(i)?.slutdatum }}
+            </button>
+          </div>
           <div class="input-section">
             <label :for="`startdatumTidigare${i}`" class="form-label"
-              >Startdatum tidigare räkenskapsår, {{ i }} år före
-              årsredovisningens räkenskapsår:</label
+              >Från och med:</label
             >
             <input
               :id="`startdatumTidigare${i}`"
@@ -315,8 +388,7 @@ function onLogoFilePicked(file: File) {
           </div>
           <div class="input-section">
             <label :for="`slutdatumTidigare${i}`" class="form-label"
-              >Slutdatum tidigare räkenskapsår, {{ i }} år före
-              årsredovisningens räkenskapsår:</label
+              >Till och med:</label
             >
             <input
               :id="`slutdatumTidigare${i}`"
