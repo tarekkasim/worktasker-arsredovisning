@@ -824,6 +824,13 @@ describe("Bolagsverket bulk history", () => {
     cy.get("#startdatumTidigare1").clear().type("2025-02-01");
     cy.get("#verksamhetsarTidigareAktivt3").check();
     cy.get("#startdatumTidigare1").should("have.value","2025-02-01");
+    cy.get("#startdatumTidigare3").clear().type("2000-01-01");
+    cy.get("#slutdatumTidigare3").clear().type("2000-12-31");
+    cy.contains("label","Räkenskapsåret tre år tillbaka (datum behöver kontrolleras)").should("be.visible");
+    cy.get('[data-testid="repair-previous-period-3"]').click();
+    cy.get("#startdatumTidigare3").should("have.value","2023-01-01");
+    cy.get("#slutdatumTidigare3").should("have.value","2023-12-31");
+    cy.get("#startdatumTidigare1").should("have.value","2025-02-01");
     cy.get("#verksamhetsarTidigareAktivt1").uncheck();
     cy.get("#startdatumNuvarande").clear().type("2025-01-01");
     cy.get("#slutdatumNuvarande").clear().type("2025-12-31");
