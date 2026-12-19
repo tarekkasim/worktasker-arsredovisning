@@ -32,7 +32,7 @@ async function choosePdf(event:Event){
   const current=++pdfRevision;
   pdfBusy.value=true;
   try{
-    if(!/\\.pdf$/i.test(file.name)||file.size<5||file.size>16*1024*1024)throw Error("file");
+    if(!file.name.toLowerCase().endsWith(".pdf")||file.size<5||file.size>16*1024*1024)throw Error("file");
     const bytes=await file.arrayBuffer();
     if(new TextDecoder().decode(bytes.slice(0,5))!=="%PDF-")throw Error("header");
     const doc=await PDFDocument.load(bytes,{updateMetadata:false});
