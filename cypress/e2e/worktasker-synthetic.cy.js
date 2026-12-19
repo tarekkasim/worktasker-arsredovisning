@@ -385,16 +385,18 @@ describe("WorkTasker landing page", () => {
     for (const width of [390, 1280]) {
       cy.viewport(width, 844);
       cy.visit("/betalning-preview/landing.html#/");
-      cy.contains("h1", "Din årsredovisning").should("be.visible");
+      cy.contains("h1", "Skapa ditt aktiebolags").should("be.visible");
+      cy.contains("h2", "Så skapar du din årsredovisning").should("be.visible");
+      cy.contains("label", "Välj ditt företag").should("be.visible");
       cy.document().then(doc => expect(doc.documentElement.scrollWidth).to.be.at.most(width + 1));
       cy.get('label[for="st1"]').click();
       cy.contains(".sheet","Rörelseresultat").should("be.visible");
       cy.get('label[for="st2"]').click();
-      cy.contains(".sheet","Klar att hämta").should("be.visible");
+      cy.contains(".sheet","Klar för granskning").should("be.visible");
       cy.contains("summary","Måste jag ha en SIE-fil").click();
       cy.contains("details","Måste jag ha en SIE-fil").find("p").should("be.visible");
       cy.get("header").scrollIntoView();
-      cy.contains("a", "Starta gratis").click();
+      cy.contains("a", "Skapa årsredovisning").click();
       cy.location("pathname").should("eq", "/betalning-preview/verktyg.html");
       cy.contains("button", "Skapa årsredovisning", { timeout: 30000 }).should("be.visible");
       cy.contains("button","Skapa årsredovisning").click();
