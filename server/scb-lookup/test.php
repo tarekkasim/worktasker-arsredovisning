@@ -200,7 +200,7 @@ foreach (['1234400','1234500','1235500'] as $wrong) {
     check(!isset($reuse(str_replace('1234954',$wrong,$roundingFixture))['values']['Nettoomsattning']));
 }
 check(!isset($reuse(str_replace('decimals="0">1234954','>1234954',$roundingFixture))['values']['Nettoomsattning']));
-check(!isset($reuse(str_replace('decimals="-3" scale="3" format="ixt:numspacecomma">1 235','decimals="-2" scale="3" format="ixt:numspacecomma">1 235',$roundingFixture))['values']['Nettoomsattning']));
+check(!isset($reuse(str_replace('decimals="-3" scale="3" format="ixt:numspacecomma">1 235','decimals="-1" scale="3" format="ixt:numspacecomma">1 235',$roundingFixture))['values']['Nettoomsattning']));
 $extraExact='<ix:nonFraction name="base:Nettoomsattning" contextRef="p" unitRef="kr" decimals="0">1234955</ix:nonFraction>';
 check(!isset($reuse(str_replace('</html>',$extraExact.'</html>',$roundingFixture))['values']['Nettoomsattning']));
 check(!isset($reuse(str_replace('</html>',str_replace('unitRef="kr"','unitRef="invalid"',$extraExact).'</html>',$roundingFixture))['values']['Nettoomsattning']));
