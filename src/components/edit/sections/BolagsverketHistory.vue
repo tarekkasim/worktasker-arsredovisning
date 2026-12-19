@@ -23,7 +23,7 @@ watch(() => [props.orgnr,props.valid,props.company] as const, () => {
   if (props.valid && props.company?.orgnr === org() && Array.isArray(props.company.documents)) {
     filings.value = props.company.documents;
     requested.value = true;
-    message.value = filings.value.length ? "Välj en registrerad årsredovisning." : "Inga digitala årsredovisningar hittades.";
+    message.value = filings.value.length ? "Välj en registrerad årsredovisning." : "Bolagsverket har inte returnerat några digitala årsredovisningar. Pappersinlämnade rapporter ingår inte i det kostnadsfria API:et. Du kan fortsätta utan import och uppdatera listan senare.";
   }
 }, {immediate:true});
 onBeforeUnmount(reset);
@@ -53,7 +53,7 @@ async function run(action: "list"|"download", filing?: Filing) {
         throw new Error("invalid list");
       filings.value=result.documents;
       requested.value=true;
-      message.value=filings.value.length ? "Välj en registrerad årsredovisning." : "Inga digitala årsredovisningar hittades.";
+      message.value=filings.value.length ? "Välj en registrerad årsredovisning." : "Bolagsverket har inte returnerat några digitala årsredovisningar. Pappersinlämnade rapporter ingår inte i det kostnadsfria API:et. Du kan fortsätta utan import och uppdatera listan senare.";
     } else {
       if (!filing || !(response.headers.get("content-type")||"").toLowerCase().startsWith("application/zip"))
         throw new Error("invalid document");
