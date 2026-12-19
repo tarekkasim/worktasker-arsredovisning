@@ -910,3 +910,40 @@ describe("SIE opening balances against registered report", () => {
     cy.get('[data-testid="sie-opening-Tillgangar"]').should("not.exist");
   });
 });
+
+
+describe("Bolagsverket nonmatching history", () => {
+  it("refreshes empty cached history, shows other available reports, and never imports the wrong year", () => {
+    cy.intercept("POST","/betalning-preview/scb-lookup/company.php",{body:{orgnr:"5560000001",source:"bolagsverket",name:"Exempel AB",documents:[]}}).as("companyEmpty");
+    let requests=0;
+    cy.intercept("POST","/betalning-preview/scb-lookup/history.php",req=>{
+      expect(req.body.action).to.eq("list");
+      expect(req.body.orgnr).to.eq("5560000001");
+      requests++;
+      req.reply({body:{documents:requests===1?[
+        {id:"older-2019",periodEnd:"2019-12-31",registered:"2020-05-04",format:"application/zip"},
+        {id:"other-2020",periodEnd:"2020-12-31",registered:"2021-06-03",format:"application/zip"}
+      ]:[]}});
+    }).as("freshHistory");
+    cy.visit("/betalning-preview/");
+    cy.contains("button","Skapa årsredovisning",{timeout:30000}).click();
+    cy.contains("button","Fyll i själv").click();
+    cy.get('[data-testid="new-arsredovisning-modal-orgnr"] input, input[data-testid="new-arsredovisning-modal-orgnr"]').first().type("556000-0001");
+    cy.contains(".modal.show button","Hämta företagsuppgifter").click();
+    cy.wait("@companyEmpty");
+    cy.contains(".modal.show button",/^Skapa$/).click();
+    cy.contains("a",/^Förvaltningsberättelse$/).click();
+    cy.get('[data-testid="bv-comparison"]').then(el=>{
+      if(!el.is(":visible"))cy.contains("button","Flerårsöversikt").click();
+    });
+    cy.contains("button","Hämta förslag från Bolagsverket").click();
+    cy.wait("@freshHistory");
+    cy.get('[data-testid="bv-other-filings"]').should("contain","2019-12-31").and("contain","2020-12-31").and("contain","förs inte automatiskt");
+    cy.contains("button","Granska nyckeltal").should("not.exist");
+    cy.contains("button","Hämta förslag från Bolagsverket").click();
+    cy.wait("@freshHistory");
+    cy.get('[data-testid="bv-other-filings"]').should("not.exist");
+    cy.get('[data-testid="bv-comparison"]').should("contain","Pappersinlämnade rapporter ingår inte");
+    cy.contains("button","Granska nyckeltal").should("not.exist");
+  });
+});
