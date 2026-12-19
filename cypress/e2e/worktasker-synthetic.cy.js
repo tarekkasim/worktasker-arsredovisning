@@ -641,7 +641,10 @@ describe("Bolagsverket annual report history", () => {
       ]}:{}});
     }).as("bvHistory");
     cy.visit("/betalning-preview/");
-    cy.contains("button","Visa exempel",{timeout:30000}).click();
+    cy.contains("button","Skapa årsredovisning",{timeout:30000}).click();
+    cy.contains("button","Fyll i själv").click();
+    cy.get('[data-testid="new-arsredovisning-modal-orgnr"] input, input[data-testid="new-arsredovisning-modal-orgnr"]').first().type("556000-0001");
+    cy.contains(".modal.show button",/^Skapa$/).click();
     cy.contains("a",/^Grunduppgifter$/).click();
     cy.get("#foretagsnamn").then(el=>{
       if(!el.is(":visible"))cy.contains("button","Företagsinformation").click();
@@ -945,5 +948,52 @@ describe("Bolagsverket nonmatching history", () => {
     cy.get('[data-testid="bv-other-filings"]').should("not.exist");
     cy.get('[data-testid="bv-comparison"]').should("contain","Pappersinlämnade rapporter ingår inte");
     cy.contains("button","Granska nyckeltal").should("not.exist");
+  });
+});
+
+describe("Annual report source workspace",()=>{
+  it("opens a matching report from Grunduppgifter and keeps local PDF files isolated",()=>{
+    const docs=[
+      {id:"selected-test-2024",periodEnd:"2024-12-31",registered:"2025-05-04",format:"application/zip"},
+      {id:"other-test-2020",periodEnd:"2020-12-31",registered:"2021-06-02",format:"application/zip"}
+    ];
+    cy.intercept("POST","/betalning-preview/scb-lookup/history.php",req=>{
+      expect(req.body.orgnr).to.eq("5560000001");
+      if(req.body.action==="list")req.reply({documents:docs});
+      else {
+        expect(req.body).to.deep.equal({orgnr:"5560000001",action:"compare",id:"selected-test-2024",start:"2024-01-01",end:"2024-12-31",currency:"SEK"});
+        req.reply({orgnr:"5560000001",start:"2024-01-01",end:"2024-12-31",currency:"SEK",documentId:docs[0].id,registered:docs[0].registered,values:{Nettoomsattning:"10000"},texts:{}});
+      }
+    }).as("sourceHistory");
+    cy.visit("/betalning-preview/");
+    cy.contains("button","Skapa årsredovisning",{timeout:30000}).click();
+    cy.contains("button","Fyll i själv").click();
+    cy.get('[data-testid="new-arsredovisning-modal-orgnr"] input, input[data-testid="new-arsredovisning-modal-orgnr"]').first().type("556000-0001");
+    cy.contains(".modal.show button",/^Skapa$/).click();
+    cy.contains("a",/^Grunduppgifter$/).click();
+    cy.get("#foretagsnamn").then(el=>{if(!el.is(":visible"))cy.contains("button","Företagsinformation").click();});
+    cy.get("#foretagsnamn").clear().type("Exempel AB");
+    cy.get('[data-testid="bv-history-list"]').click();
+    cy.wait("@sourceHistory");
+    cy.get('[data-testid="bv-history"]').should("contain","Senaste tillgängliga").and("contain","Endast referens");
+    cy.get('[data-testid="bv-history"]').contains("button","Använd som underlag").should("have.length",1);
+    cy.get("#bv-pdf-file").selectFile({contents:Cypress.Buffer.from("not a PDF"),fileName:"fel.pdf",mimeType:"application/pdf"});
+    cy.get('[data-testid="bv-pdf-reference"]').should("contain","PDF-filen kunde inte läsas");
+    const pdfObjects=["<< /Type /Catalog /Pages 2 0 R >>","<< /Type /Pages /Kids [3 0 R] /Count 1 >>","<< /Type /Page /Parent 2 0 R /MediaBox [0 0 300 300] >>"];
+    let pdf="%PDF-1.4\n";const offsets=[0];
+    pdfObjects.forEach((body,i)=>{offsets.push(pdf.length);pdf+=(i+1)+" 0 obj\n"+body+"\nendobj\n";});
+    const xref=pdf.length;pdf+="xref\n0 4\n0000000000 65535 f \n";
+    offsets.slice(1).forEach(o=>{pdf+=String(o).padStart(10,"0")+" 00000 n \n";});
+    pdf+="trailer\n<< /Size 4 /Root 1 0 R >>\nstartxref\n"+xref+"\n%%EOF\n";
+    cy.get("#bv-pdf-file").selectFile({contents:Cypress.Buffer.from(pdf),fileName:"exempel.pdf",mimeType:"application/pdf"});
+    cy.get('[data-testid="bv-pdf-reference"]').should("contain","exempel.pdf").and("contain","1 sidor").contains("a","Öppna PDF").should("have.attr","href").and("match",/^blob:/);
+    cy.get("#foretagsnamn").should("have.value","Exempel AB");
+    cy.get('[data-testid="bv-pdf-reference"]').contains("button","Ta bort underlag").click();
+    cy.get('[data-testid="bv-pdf-reference"]').contains("a","Öppna PDF").should("not.exist");
+    cy.get('[data-testid="bv-history"]').contains("button","Använd som underlag").click();
+    cy.wait("@sourceHistory");
+    cy.wait("@sourceHistory");
+    cy.get('[data-testid="bv-comparison-preview"]').should("be.visible").and("contain","Registrerad rapport");
+    cy.contains("button","För in valda värden").should("be.disabled");
   });
 });
