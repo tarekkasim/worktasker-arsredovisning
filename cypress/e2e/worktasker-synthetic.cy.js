@@ -1,5 +1,6 @@
 // Synthetic browser regression; no network requests to Stripe or Bolagsverket.
 import { PDFDocument } from "pdf-lib";
+import { readSieOpeningBalance, compareOpening } from "../../src/util/sieOpeningBalance.ts";
 describe("WorkTasker annual report in a subdirectory", () => {
   it("generates iXBRL and gates export on a simulated verified order", () => {
     const orderId = "a".repeat(32);
@@ -221,6 +222,7 @@ describe("New customer SIE import through paid export", () => {
       }
     }).as("syntheticPayment");
 
+    cy.intercept("POST", "/betalning-preview/scb-lookup/history.php", {documents:[]});
     cy.visit("/betalning-preview/", {
       onBeforeLoad(win) {
         win.sessionStorage.setItem("WorkTaskerOrderTestAccess", "synthetic-only");
@@ -846,5 +848,63 @@ describe("Bolagsverket bulk history", () => {
       expect([...$els].some(e=>e.value==="Uppdrag redovisas enligt huvudregeln.")).to.eq(true);
     });
     cy.then(()=>expect(compared).to.deep.equal(["bulk-2024","bulk-2023"]));
+  });
+});
+
+describe("SIE opening balances against registered report", () => {
+  const sie = [
+    "#FLAGGA 0","#PROGRAM \"WorkTasker QA\" 1","#FORMAT PC8","#SIETYP 1",
+    "#ORGNR 556000-0001","#RAR 0 20250101 20251231","#RAR -1 20240101 20241231","#VALUTA SEK",
+    '#KONTO 1930 "Bank"','#KONTO 2081 "Aktiekapital"','#KONTO 2099 "Resultat"','#KONTO 3010 "Sales"','#KONTO 5010 "Rent"','#KONTO 8999 "Resultat"',
+    "#UB -1 1930 24000","#UB -1 2081 -24000","#IB 0 1930 25000","#IB 0 2081 -25000",
+    "#UB 0 1930 105000","#UB 0 2081 -25000","#UB 0 2099 -80000",
+    "#RES 0 3010 -120000","#RES 0 5010 40000","#RES 0 8999 80000"
+  ].join("\n")+"\n";
+  it("uses actual #IB not #UB, refuses missing metadata or duplicated balances and distinguishes rounding",()=>{
+    const parsed=readSieOpeningBalance(sie);
+    expect(parsed.status).to.eq("ready");
+    expect(parsed.values).to.deep.equal({Tillgangar:"25000",EgetKapital:"25000",EgetKapitalSkulder:"25000"});
+    expect(parsed.changedAccounts).to.eq(2);
+    expect(readSieOpeningBalance(sie.replace(/#VALUTA SEK\n/,"")).currency).to.eq("SEK");
+    expect(readSieOpeningBalance(sie.replace("#VALUTA SEK","#VALUTA USD")).status).to.eq("unavailable");
+    expect(readSieOpeningBalance(sie.replace(/#IB 0 .*\n/g,""))).to.deep.equal({status:"unavailable",reason:"no-ib"});
+    expect(readSieOpeningBalance(sie+"#IB 0 1930 25000\n")).to.deep.equal({status:"unavailable",reason:"unsupported"});
+    expect(readSieOpeningBalance(sie.replace("20241231","20241230")).status).to.eq("unavailable");
+    const rows=compareOpening({Tillgangar:"25000.25",EgetKapital:"25000",EgetKapitalSkulder:"25000"},{Tillgangar:"25000",EgetKapital:"24000"});
+    expect(rows.map(r=>r.state)).to.deep.equal(["rounding","difference","missing"]);
+  });
+  it("automatically reconciles locally and invalidates results on identity changes",()=>{
+    cy.intercept("POST","/betalning-preview/scb-lookup/history.php",req=>{
+      expect(req.body.orgnr).to.eq("5560000001");
+      if(req.body.action==="list"){
+        expect(req.body).to.deep.equal({orgnr:"5560000001",action:"list"});
+        req.reply({documents:[{id:"opening-2024",periodEnd:"2024-12-31",registered:"2025-06-01",format:"iXBRL"}]});
+      }else{
+        expect(req.body).to.deep.equal({orgnr:"5560000001",action:"compare",id:"opening-2024",start:"2024-01-01",end:"2024-12-31",currency:"SEK"});
+        req.reply({orgnr:"5560000001",documentId:"opening-2024",start:"2024-01-01",end:"2024-12-31",registered:"2025-06-01",currency:"SEK",checks:{Tillgangar:"24000",EgetKapital:"24000",EgetKapitalSkulder:"24000"}});
+      }
+    }).as("openingHistory");
+    cy.visit("/betalning-preview/",{onBeforeLoad(win){win.sessionStorage.setItem("WorkTaskerOrderTestAccess","synthetic-only");}});
+    cy.viewport(1280,844);
+    cy.contains("button","Skapa årsredovisning",{timeout:30000}).click();
+    cy.get('[data-testid="new-arsredovisning-sie-file-input"]').selectFile({contents:Cypress.Buffer.from(sie),fileName:"opening.se",mimeType:"text/plain"},{action:"drag-drop"});
+    cy.contains("h5","Organisationsnummer",{timeout:20000}).should("exist");
+    cy.get("body").then(body=>{if(body.find("button:contains('OK'):visible").length)cy.contains("button",/^OK$/).click();});
+    cy.contains(".modal.show button",/^Skapa$/).should("be.enabled").click();
+    cy.wait("@openingHistory");cy.wait("@openingHistory");
+    cy.get('[data-testid="sie-opening-reconciliation"]').should("contain","Avvikelse i ingående balans").and("contain","2 konton skiljer sig");
+    cy.get('[data-testid="sie-opening-Tillgangar"]').should(el=>{
+      const plain=el.text().replace(/\s/g,"");
+      expect(plain).to.include("SIE:25000");
+      expect(plain).to.include("Bolagsverket:24000");
+      expect(plain).to.include("Differens:1000");
+    });
+    cy.contains("a","Balansräkning").click();
+    cy.get('[data-testid="sie-opening-Tillgangar"]').should("exist");
+    cy.contains("a","Grunduppgifter").click();
+    cy.get("#organisationsnummer").then(el=>{if(!el.is(":visible"))cy.contains("button","Företagsinformation").click();});
+    cy.get("#organisationsnummer").clear().type("556000-0002");
+    cy.get('[data-testid="sie-opening-reconciliation"]').should("contain","skiljer sig från SIE-filen");
+    cy.get('[data-testid="sie-opening-Tillgangar"]').should("not.exist");
   });
 });
