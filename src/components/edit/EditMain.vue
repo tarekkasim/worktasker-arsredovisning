@@ -8,7 +8,7 @@ import type { Arsredovisning } from "@/model/arsredovisning/Arsredovisning.ts";
 import SieOpeningReconciliation from "@/components/edit/sections/SieOpeningReconciliation.vue";
 import EditResultatrakning from "@/components/edit/sections/EditResultatrakning.vue";
 import EditBalansrakning from "@/components/edit/sections/EditBalansrakning.vue";
-import { type Ref, ref } from "vue";
+import { type Ref, ref, watch } from "vue";
 import EditNoter from "@/components/edit/sections/EditNoter.vue";
 import EditForvaltningsberattelse from "@/components/edit/sections/EditForvaltningsberattelse.vue";
 import EditGrunduppgifter from "@/components/edit/sections/EditGrunduppgifter.vue";
@@ -35,6 +35,10 @@ const availableModes: { [mode in Mode]: string } = {
   underskrifter: "Underskrifter",
 };
 const currentMode: Ref<Mode> = ref("grunduppgifter");
+const reviewFilingId = ref<string>();
+watch(()=>[arsredovisning.value.id,arsredovisning.value.foretagsinformation.organisationsnummer],()=>{reviewFilingId.value=undefined;});
+function navigate(mode:Mode){reviewFilingId.value=undefined;currentMode.value=mode;}
+function reviewHistory(id:string){reviewFilingId.value=id;currentMode.value="forvaltningsberattelse";}
 </script>
 
 <template>
@@ -48,7 +52,7 @@ const currentMode: Ref<Mode> = ref("grunduppgifter");
         :class="{ active: currentMode === mode }"
         class="nav-link"
         href="#"
-        @click.prevent="currentMode = mode as Mode"
+        @click.prevent="navigate(mode as Mode)"
         >{{ modeName }}</a
       >
     </li>
@@ -61,10 +65,10 @@ const currentMode: Ref<Mode> = ref("grunduppgifter");
     <div class="editor">
       <SieOpeningReconciliation :report="arsredovisning" />
       <Suspense v-if="currentMode === 'grunduppgifter'">
-        <EditGrunduppgifter v-model:arsredovisning="arsredovisning" />
+        <EditGrunduppgifter v-model:arsredovisning="arsredovisning" @review-history="reviewHistory($event.id)" />
       </Suspense>
       <Suspense v-if="currentMode === 'forvaltningsberattelse'">
-        <EditForvaltningsberattelse v-model:arsredovisning="arsredovisning" />
+        <EditForvaltningsberattelse v-model:arsredovisning="arsredovisning" :initial-filing-id="reviewFilingId" />
       </Suspense>
       <Suspense v-if="currentMode === 'resultatrakning'">
         <EditResultatrakning v-model:arsredovisning="arsredovisning" />
