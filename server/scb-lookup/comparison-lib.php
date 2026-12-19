@@ -54,6 +54,35 @@ function wt_bv_comparison_number(DOMElement $n, bool $percent): ?string {
     return (($sign==='-'&&($whole!=='0'||$tail!==''))?'-':'').$whole.($tail!==''?'.'.$tail:'');
 }
 
+// Reconcile only K3 monetary duplicates that have an explicitly exact
+// whole-currency amount and compatible, explicitly rounded alternatives.
+// Never choose between competing exact amounts, ambiguous half-way rounding,
+// missing precision metadata or figures not aligned to their declared rounding.
+function wt_bv_k3_money_duplicates(array $facts): ?string {
+    if (!$facts) return null;
+    $first=$facts[0]['value'];
+    $allEqual=true;
+    foreach ($facts as $fact) if ($fact['value']!==$first) {$allEqual=false;break;}
+    if ($allEqual) return $first;
+    if (PHP_INT_SIZE<8) return null;
+    $exact=null;
+    foreach ($facts as $fact) {
+        if ($fact['decimals']==='0'||$fact['decimals']==='INF') {
+            if ($exact!==null&&$exact!==$fact['value']) return null;
+            $exact=$fact['value'];
+        }
+    }
+    if ($exact===null) return null;
+    foreach ($facts as $fact) {
+        if ($fact['decimals']==='0'||$fact['decimals']==='INF') continue;
+        if (!preg_match('/^-[1-6]$/D',$fact['decimals'])) return null;
+        $step=10**(-(int)$fact['decimals']);
+        $rounded=(int)$fact['value'];
+        if ($rounded%$step!==0 || 2*abs((int)$exact-$rounded)>=$step) return null;
+    }
+    return $exact;
+}
+
 function wt_bv_comparison_qname(DOMElement $n,string $value): ?array {
     if (!preg_match('/^([A-Za-z_][A-Za-z0-9_.-]*):([A-Za-z_][A-Za-z0-9_.-]*)$/D',$value,$m)) return null;
     $ns=$n->lookupNamespaceURI($m[1]);
@@ -148,7 +177,7 @@ function wt_bv_comparison_xml(string $xml,string $org,string $start,string $end,
             if ($measure===null || $x->query('./*',$unit)->length!==1) continue;
             $units[$id]=wt_bv_comparison_qname($measure,trim($measure->textContent));
         }
-        $values=[];$invalid=[];$texts=[];$invalidTexts=[];
+        $values=[];$invalid=[];$texts=[];$invalidTexts=[];$k3Money=[];
         foreach ($x->query('//*[local-name()="nonFraction"]') as $fact) {
             if (!$fact instanceof DOMElement||!in_array($fact->namespaceURI,WT_BV_IX,true)) continue;
             $q=wt_bv_comparison_qname($fact,$fact->getAttribute('name'));
@@ -158,19 +187,33 @@ function wt_bv_comparison_xml(string $xml,string $org,string $start,string $end,
             $unit=$units[$fact->getAttribute('unitRef')]??null;
             $expected=$percent?[WT_BV_XBRLI,'pure']:['http://www.xbrl.org/2003/iso4217',$currency];
             $value=$unit===$expected?wt_bv_comparison_number($fact,$percent):null;
-            // Conflicting duplicates, unsupported units/transforms or nil never
-            // get selected. Identical duplicate facts are harmless.
-            if ($value===null || (isset($values[$metric])&&$values[$metric]!==$value)) {$invalid[$metric]=true;continue;}
+            // Unsupported units/transforms or nil still invalidate the metric.
+            if ($value===null) {$invalid[$metric]=true;continue;}
+            if ($framework==='K3'&&!$percent) {
+                $k3Money[$metric][]=['value'=>$value,'decimals'=>$fact->hasAttribute('precision')?'':$fact->getAttribute('decimals')];
+                $values[$metric]=$value;
+                continue;
+            }
+            // K2 and percentage duplicate handling is deliberately unchanged.
+            if (isset($values[$metric])&&$values[$metric]!==$value) {$invalid[$metric]=true;continue;}
             $values[$metric]=$value;
+        }
+        foreach ($k3Money as $metric=>$facts) {
+            $value=wt_bv_k3_money_duplicates($facts);
+            if ($value===null) $invalid[$metric]=true;
+            else $values[$metric]=$value;
         }
         $values=array_diff_key($values,$invalid);
         if (!$reuse) return $values;
         foreach ($x->query('//*[local-name()="nonNumeric"]') as $fact) {
             if (!$fact instanceof DOMElement||!in_array($fact->namespaceURI,WT_BV_IX,true)) continue;
             $q=wt_bv_comparison_qname($fact,$fact->getAttribute('name'));
-            if ($q===null||$q[0]!==$conceptNamespace||!in_array($q[1],$framework==='K2'?WT_BV_TEXTS:['AllmantVerksamheten'],true)||
+            if ($q===null||$q[0]!==$conceptNamespace||!in_array($q[1],$framework==='K2'?WT_BV_TEXTS:['AllmantVerksamheten','VerksamhetenArtInriktning'],true)||
                 ($contexts[$fact->getAttribute('contextRef')]??null)!=='duration') continue;
-            $key=$q[1];$value=wt_bv_narrative_text($fact);
+            // K3 calls the equivalent historical activity description
+            // VerksamhetenArtInriktning. Treat differing aliases as conflicts.
+            $key=$framework==='K3'&&$q[1]==='VerksamhetenArtInriktning'?'AllmantVerksamheten':$q[1];
+            $value=wt_bv_narrative_text($fact);
             if ($value===null||(isset($texts[$key])&&$texts[$key]!==$value)) {$invalidTexts[$key]=true;continue;}
             $texts[$key]=$value;
         }
